@@ -854,10 +854,21 @@ abstract class _FrappeApiCore {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception(_message(data, 'تعذر تسجيل الدخول (${response.statusCode})'));
       }
-      if (_cookies.isEmpty) {
-        throw Exception(_message(data, 'لم يستلم التطبيق جلسة دخول من الخادم. تحقق من إعدادات ERPNext.'));
+      final sid = _cookies['sid'];
+      if (sid == null || sid.isEmpty) {
+        _cookies.clear();
+        throw Exception(_message(
+          data,
+          'لم يستلم التطبيق ملف جلسة sid صالحاً من الخادم. تحقق من إعدادات ERPNext.',
+        ));
       }
-      return currentUser();
+      try {
+        return await currentUser();
+      } catch (_) {
+        // Do not leave a cookie jar that failed Frappe's authenticated-user check.
+        _cookies.clear();
+        rethrow;
+      }
     }
 
   Future<core.Map<String, dynamic>> _submitMobileDocument(core.Map<String, dynamic> doc, String doctype) async {
@@ -950,6 +961,9 @@ abstract class _FrappeApiCore {
     }
 
   Future<String> currentUser() async {
+      if (_cookies['sid']?.isNotEmpty != true) {
+        throw Exception('لا توجد جلسة دخول صالحة للتحقق من المستخدم. أعد تسجيل الدخول.');
+      }
       final response = await _send('GET', '/api/method/frappe.auth.get_logged_user');
       final data = _decode(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
