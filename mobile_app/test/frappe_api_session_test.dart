@@ -11,6 +11,7 @@ void main() {
     final companyRequestStarted = Completer<void>();
     final releaseCompanyResponse = Completer<void>();
     final companyCookies = <String?>[];
+    final userCookies = <String?>[];
     var companyRequests = 0;
 
     final serverTask = () async {
@@ -23,6 +24,7 @@ void main() {
             );
             request.response.write(jsonEncode({'message': 'Logged In'}));
           } else if (request.uri.path == '/api/method/frappe.auth.get_logged_user') {
+            userCookies.add(request.headers.value(HttpHeaders.cookieHeader));
             request.response.write(jsonEncode({'message': 'mobile@example.com'}));
           } else if (request.uri.path == '/api/method/logout') {
             request.response.write(jsonEncode({'message': 'Logged Out'}));
@@ -64,6 +66,8 @@ void main() {
       await expectLater(pendingCompanies, throwsA(isA<Exception>()));
       await expectLater(api.fetchCompanies(), throwsA(isA<Exception>()));
 
+      expect(userCookies, hasLength(1));
+      expect(userCookies.single, contains('sid=active-session'));
       expect(companyCookies, hasLength(2));
       expect(companyCookies.first, contains('sid=active-session'));
       expect(companyCookies.last, isNull);
@@ -74,6 +78,97 @@ void main() {
       await serverTask;
     }
   });
+  test('login rejects missing, empty, or unrelated cookies instead of accepting a non-session cookie', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var loginRequests = 0;
+    var userLookupRequests = 0;
+    final serverTask = () async {
+      await for (final request in server) {
+        if (request.uri.path == '/api/method/login') {
+          loginRequests++;
+          if (loginRequests == 1) {
+            request.response.headers.add(
+              HttpHeaders.setCookieHeader,
+              'other_cookie=not-a-session; Path=/',
+            );
+          } else {
+            request.response.headers.add(
+              HttpHeaders.setCookieHeader,
+              'sid=; Path=/; HttpOnly',
+            );
+          }
+          request.response.write(jsonEncode({'message': 'Logged In'}));
+        } else if (request.uri.path == '/api/method/frappe.auth.get_logged_user') {
+          userLookupRequests++;
+          request.response.write(jsonEncode({'message': 'mobile@example.com'}));
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      }
+    }();
+
+    try {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final api = FrappeApi();
+        api.configure('http://127.0.0.1:${server.port}');
+        try {
+          await expectLater(
+            api.login('mobile@example.com', 'test-password'),
+            throwsA(isA<Exception>()),
+          );
+        } finally {
+          api.dispose();
+        }
+      }
+      expect(loginRequests, 2);
+      expect(userLookupRequests, 0);
+    } finally {
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
+  test('clears the session when Frappe reports Guest after login', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    String? companyCookie;
+    final serverTask = () async {
+      await for (final request in server) {
+        if (request.uri.path == '/api/method/login') {
+          request.response.headers.add(
+            HttpHeaders.setCookieHeader,
+            'sid=invalid-session; Path=/; HttpOnly',
+          );
+          request.response.write(jsonEncode({'message': 'Logged In'}));
+        } else if (request.uri.path == '/api/method/frappe.auth.get_logged_user') {
+          request.response.write(jsonEncode({'message': 'Guest'}));
+        } else if (request.uri.path == '/api/resource/Company') {
+          companyCookie = request.headers.value(HttpHeaders.cookieHeader);
+          request.response.statusCode = HttpStatus.forbidden;
+          request.response.write(jsonEncode({'message': 'Not logged in'}));
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      }
+    }();
+
+    final api = FrappeApi();
+    api.configure('http://127.0.0.1:${server.port}');
+    try {
+      await expectLater(
+        api.login('mobile@example.com', 'test-password'),
+        throwsA(isA<Exception>()),
+      );
+      await expectLater(api.fetchCompanies(), throwsA(isA<Exception>()));
+      expect(companyCookie, isNull);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
   test('guest mode blocks all network and write-style API calls', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     var requestCount = 0;
