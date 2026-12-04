@@ -364,6 +364,10 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('جميع الشركات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Company A').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('فتح التقرير وفلاتره'));
       await tester.pumpAndSettle();
 
