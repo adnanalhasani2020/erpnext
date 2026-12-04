@@ -440,14 +440,22 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       'Cost Center', 'Project', 'Customer', 'Supplier', 'Employee',
     }.contains(doctype);
     var referenceHasCompany = false;
+    var referenceHasDisabled = false;
+    var referenceHasGroup = false;
+    var referenceHasStatus = false;
     if (!isMasterReference) {
       try {
         final meta = await widget.api.fetchDocTypeMeta(doctype);
-        referenceHasCompany = (meta['fields'] as List? ?? const [])
+        final metadataFields = (meta['fields'] as List? ?? const [])
             .whereType<core.Map>()
-            .any((field) => field['fieldname'] == 'company');
+            .map((field) => field['fieldname']?.toString() ?? '')
+            .toSet();
+        referenceHasCompany = metadataFields.contains('company');
+        referenceHasDisabled = metadataFields.contains('disabled');
+        referenceHasGroup = metadataFields.contains('is_group');
+        referenceHasStatus = metadataFields.contains('status');
       } catch (_) {
-        // Name search remains available if the target metadata is not readable.
+        // Keep the safe name-only search when metadata is not readable.
       }
     }
     final query = TextEditingController();
@@ -477,9 +485,13 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                     doctype: doctype,
                     fields: doctype == 'Bank Account'
                         ? const ['name', 'company', 'account', 'is_company_account', 'disabled', 'account_name', 'bank']
-                        : referenceHasCompany
-                            ? const ['name', 'company', 'disabled', 'is_group', 'status']
-                            : const ['name', 'disabled', 'is_group', 'status'],
+                        : [
+                            'name',
+                            if (referenceHasCompany) 'company',
+                            if (referenceHasDisabled) 'disabled',
+                            if (referenceHasGroup) 'is_group',
+                            if (referenceHasStatus) 'status',
+                          ],
                     search: query.text,
                     searchFields: doctype == 'Bank Account'
                         ? const ['name', 'account_name', 'bank']
@@ -490,6 +502,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                       if (doctype == 'Bank Account') ...[
                         ['account', '=', account ?? ''],
                         ['is_company_account', '=', 1],
+                        ['disabled', '=', 0],
+                      ] else if (referenceHasDisabled) ...[
                         ['disabled', '=', 0],
                       ],
                     ],
