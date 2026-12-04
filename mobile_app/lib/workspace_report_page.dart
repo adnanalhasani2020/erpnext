@@ -223,8 +223,91 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   String _fieldname(Map<String, dynamic> filter) =>
       filter['fieldname']?.toString() ?? '';
 
-  String _label(Map<String, dynamic> filter) =>
-      filter['label']?.toString() ?? _fieldname(filter);
+  String _label(Map<String, dynamic> filter) {
+    final source = filter['label']?.toString() ?? _fieldname(filter);
+    const translations = <String, String>{
+      'Company': 'الشركة',
+      'From Date': 'من تاريخ',
+      'To Date': 'إلى تاريخ',
+      'Report Date': 'تاريخ التقرير',
+      'Posting Date': 'تاريخ الترحيل',
+      'Customer': 'العميل',
+      'Supplier': 'المورد',
+      'Customer Group': 'مجموعة العملاء',
+      'Supplier Group': 'مجموعة الموردين',
+      'Item': 'الصنف',
+      'Items': 'الأصناف',
+      'Item Group': 'مجموعة الأصناف',
+      'Warehouse': 'المستودع',
+      'Warehouses': 'المستودعات',
+      'Warehouse Type': 'نوع المستودع',
+      'Brand': 'العلامة التجارية',
+      'Brands': 'العلامات التجارية',
+      'Cost Center': 'مركز التكلفة',
+      'Project': 'المشروع',
+      'Territory': 'المنطقة',
+      'Sales Person': 'مندوب المبيعات',
+      'Sales Partner': 'شريك المبيعات',
+      'Mode of Payment': 'طريقة الدفع',
+      'Owner': 'المستخدم',
+      'Account': 'الحساب',
+      'Accounts': 'الحسابات',
+      'Party Type': 'نوع الطرف',
+      'Party': 'الطرف',
+      'Finance Book': 'دفتر الحسابات المالية',
+      'Ageing Based On': 'أساس احتساب الأعمار',
+      'Age as on': 'العمر حتى تاريخ',
+      'Ageing Range': 'نطاق الأعمار',
+      'Valuation Field Type': 'نوع حقل التقييم',
+      'Include UOM': 'تضمين وحدة القياس',
+      'Show Alternate UOM Balance': 'إظهار رصيد وحدة القياس البديلة',
+      'Show Variant Attributes': 'إظهار خصائص المتغيرات',
+      'Show Stock Ageing Data': 'إظهار بيانات أعمار المخزون',
+      'Include Zero Stock Items': 'تضمين الأصناف ذات الرصيد الصفري',
+      'Show Dimension Wise Stock': 'عرض المخزون حسب الأبعاد',
+      'Ignore Closing Balance': 'تجاهل الرصيد الختامي',
+      'Categorize by': 'تصنيف حسب',
+      'Tree Type': 'نوع الشجرة',
+      'Entity': 'العنصر',
+      'Value Or Qty': 'القيمة أو الكمية',
+      'Document Type': 'نوع المستند',
+      'Status': 'الحالة',
+      'Group by Sales Order': 'تجميع حسب أمر البيع',
+      'Group by Item': 'تجميع حسب الصنف',
+      'Show Ledger View': 'عرض دفتر الأستاذ',
+    };
+    return translations[source] ?? source;
+  }
+
+  String get _displayReportTitle {
+    const titles = <String, String>{
+      'Sales Register': 'سجل المبيعات',
+      'Sales Analytics': 'تحليل المبيعات',
+      'Sales Order Analysis': 'تحليل أوامر البيع',
+      'Sales Order Trends': 'اتجاهات أوامر البيع',
+      'Sales Invoice Trends': 'اتجاهات فواتير المبيعات',
+      'Item-wise Sales Register': 'سجل المبيعات حسب الصنف',
+      'Purchase Register': 'سجل المشتريات',
+      'Purchase Analytics': 'تحليل المشتريات',
+      'Purchase Order Analysis': 'تحليل أوامر الشراء',
+      'Purchase Order Trends': 'اتجاهات أوامر الشراء',
+      'Purchase Invoice Trends': 'اتجاهات فواتير المشتريات',
+      'Procurement Tracker': 'متابعة التوريد',
+      'Stock Balance': 'رصيد المخزون',
+      'Stock Ledger': 'دفتر حركة المخزون',
+      'Stock Analytics': 'تحليل المخزون',
+      'Stock Ageing': 'أعمار المخزون',
+      'Warehouse Wise Stock Balance': 'أرصدة المخزون حسب المستودع',
+      'Item Shortage Report': 'تقرير نقص الأصناف',
+      'Accounts Receivable': 'الذمم المدينة',
+      'Accounts Payable': 'الذمم الدائنة',
+      'General Ledger': 'دفتر الأستاذ العام',
+      'Trial Balance': 'ميزان المراجعة',
+      'Gross Profit': 'إجمالي الربح',
+      'Profitability Analysis': 'تحليل الربحية',
+    };
+    return titles[widget.reportName] ?? widget.reportName;
+  }
 
   String _dateText(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -816,7 +899,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                pw.Text(widget.reportName, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                pw.Text(_displayReportTitle, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 10),
                 ..._rows.asMap().entries.map((entry) {
                   final values = <String>[];
@@ -901,7 +984,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     final visibleRows = _visibleRows();
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.reportName),
+        title: Text(_displayReportTitle),
         actions: [
           IconButton(
             tooltip: 'تحديث تعريف التقرير',
@@ -932,7 +1015,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(widget.reportName,
+                              Text(_displayReportTitle,
                                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                               const SizedBox(height: 3),
                               Text('تقرير ERPNext الأصلي • تُنفذ الفلاتر والصلاحيات على الخادم',
@@ -1058,7 +1141,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                   ),
                   Row(
                     children: [
-                      Expanded(child: Text('النتائج: ${visibleRows.length} من ${_rows.length}', style: Theme.of(context).textTheme.titleMedium)),
+                      const Spacer(),
                       IconButton(tooltip: 'نسخ CSV', onPressed: _copyReportCsv, icon: const Icon(Icons.copy_all)),
                       IconButton(tooltip: 'Excel', onPressed: _shareReportXlsx, icon: const Icon(Icons.table_view_outlined)),
                       IconButton(tooltip: 'PDF', onPressed: _shareReportPdf, icon: const Icon(Icons.picture_as_pdf_outlined)),
