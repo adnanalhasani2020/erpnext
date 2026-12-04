@@ -47,6 +47,10 @@ Audit basis: Flutter source, Frappe API calls and ERPNext workspace/DocType sour
 11. Bank Reconciliation now lists prior Bank Statement Import documents and reads native row-level Data Import Logs.
 12. Payment Reconciliation discovers custom accounting-dimension Link fields from ERPNext metadata, displays them in the mobile filter set, validates values against their linked DocTypes and company filters, and forwards them to the native reconciliation method.
 
+## Native Workspace Quick List search — 2026-12-04
+
+Workspace Quick Lists retain their ERPNext-defined base filter and four-row summary, and now expose a native search field inside the same list. Search is sent through the authenticated Frappe resource API and matches the document name plus available title/status fields on the server; it does not replace or weaken the saved Workspace filter. Empty searches preserve the original Quick List behavior. A focused API test verifies both the saved filter and server-side search clauses.
+
 ## Payment Reconciliation follow-up — 2026-11-11
 
 The mobile screen passes native Payment Reconciliation filters and discovered accounting-dimension fields to the virtual DocType, validates and provides server-search selection for dynamic dimension Link values, supports selected invoice/payment rows and per-currency totals, allows removing or editing FIFO allocation rows, recalculates exchange differences through ERPNext, and captures difference-account and gain/loss posting-date details. The app still caps fetched rows at 500; dynamic accounting-dimension values now have server search and selection, while other Link fields are still typed as ERPNext names rather than selected through searchable Link pickers. Background Process Payment Reconciliation jobs are now handled by a separate mobile workflow. No live ERPNext site was available for acceptance testing.
