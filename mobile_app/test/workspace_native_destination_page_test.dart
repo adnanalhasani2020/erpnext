@@ -20,21 +20,26 @@ void main() {
       } else if (request.uri.path == '/api/method/frappe.sessions.get') {
         request.response.write(jsonEncode({
           'message': {
-            'workspace_pages': [
-              {
+            'workspace_pages': {
+              'pages': [
+                {'name': 'Selling', 'title': 'Selling', 'module': 'Selling'},
+              ],
+            },
+            'module_sidebars': {
+              'Selling': {
                 'name': 'Selling',
-                'title': 'Selling',
-                'sidebar_items': [
+                'module': 'Selling',
+                'items': [
                   {'type': 'Section Break', 'label': 'تقارير القائمة الجانبية'},
                   {
                     'type': 'Link',
-                    'link_type': 'Report',
+                    'link_type': 'report',
                     'link_to': 'Sales Register',
                     'label': 'سجل المبيعات',
                   },
                 ],
               },
-            ],
+            },
           },
         }));
       } else if (request.uri.path == '/api/resource/Workspace/Selling') {
