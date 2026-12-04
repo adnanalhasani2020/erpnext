@@ -948,19 +948,29 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                             onPressed: readOnlyNow ? null : () async {
                               final target = isLink ? f['options'].toString() : dynamicLinkTarget.trim();
                               final linkFilters = <List<dynamic>>[];
-                              if (widget.definition.doctype == 'Account' && key == 'parent_account') {
-                                final companyValue = (
-                                  controllers['company']?.text ??
-                                  selections['company'] ??
-                                  source?['company']?.toString() ??
-                                  ''
-                                ).trim();
-                                if (companyValue.isNotEmpty) {
-                                  linkFilters.addAll([
-                                    ['company', '=', companyValue],
-                                    ['is_group', '=', 1],
-                                  ]);
+                              final companyValue = (
+                                controllers['company']?.text ??
+                                selections['company'] ??
+                                source?['company']?.toString() ??
+                                ''
+                              ).trim();
+                              final parentGroupField = switch ('${widget.definition.doctype}::$key') {
+                                'Account::parent_account' => true,
+                                'Warehouse::parent_warehouse' => true,
+                                'Cost Center::parent_cost_center' => true,
+                                'Item Group::parent_item_group' => true,
+                                'Customer Group::parent_customer_group' => true,
+                                'Supplier Group::parent_supplier_group' => true,
+                                'Territory::parent_territory' => true,
+                                'Sales Person::parent_sales_person' => true,
+                                _ => false,
+                              };
+                              if (parentGroupField) {
+                                if (companyValue.isNotEmpty &&
+                                    {'Account', 'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
+                                  linkFilters.add(['company', '=', companyValue]);
                                 }
+                                linkFilters.add(['is_group', '=', 1]);
                               }
                               final selected = await _pickLinkValue(target, filters: linkFilters);
                               if (selected != null) { controller.text = selected; refresh(() {}); }
