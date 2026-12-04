@@ -37,6 +37,19 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
     _load();
   }
 
+  String _normalizedLinkType(dynamic raw) {
+    switch (raw?.toString().trim().toLowerCase()) {
+      case 'report': return 'Report';
+      case 'doctype':
+      case 'doctype list':
+      case 'doctype_list': return 'DocType';
+      case 'page': return 'Page';
+      case 'dashboard': return 'Dashboard';
+      case 'workspace': return 'Workspace';
+      default: return raw?.toString() ?? '';
+    }
+  }
+
   Map<String, dynamic> _parseRouteOptions(dynamic raw) {
     if (raw is Map) return Map<String, dynamic>.from(raw);
     if (raw is String && raw.trim().isNotEmpty) {
@@ -100,7 +113,7 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
   }
 
   Future<void> _openLink(Map<String, dynamic> link) async {
-    final type = (link['link_type'] ?? link['type'] ?? '').toString();
+    final type = _normalizedLinkType(link['link_type'] ?? link['type']);
     final target = (link['link_to'] ?? (type == 'URL' ? link['url'] : null) ?? '').toString().trim();
     if (target.isEmpty) return;
     if (type == 'Report') {
@@ -157,7 +170,7 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
       if (raw is! Map) continue;
       final link = Map<String, dynamic>.from(raw);
       final type = link['type']?.toString() ?? '';
-      final linkType = (link['link_type'] ?? type).toString();
+      final linkType = _normalizedLinkType(link['link_type'] ?? type);
       final target = (link['link_to'] ?? '').toString();
       if (target.isNotEmpty && linkType.isNotEmpty) {
         final signature = '${linkType}::${target}::${jsonEncode(_parseRouteOptions(link['route_options']))}';
