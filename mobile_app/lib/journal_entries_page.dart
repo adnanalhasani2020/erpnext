@@ -1100,6 +1100,13 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                   readOnly: true,
                   enabled: !_saving && !_submitting,
                   onTap: _saving || _submitting ? null : () async {
+                    if (const {'Sales Order', 'Purchase Order'}.contains(line.referenceType) &&
+                        (line.partyType.isEmpty || line.party.text.trim().isEmpty)) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('حدد نوع الطرف والطرف أولاً لاختيار أمر البيع أو الشراء.')),
+                      );
+                      return;
+                    }
                     final selected = await _chooseJournalReference(
                       doctype: line.referenceType,
                       label: 'المستند المرجعي',
