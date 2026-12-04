@@ -15,7 +15,14 @@ void main() {
           request.response.write(jsonEncode({
             'message': {
               'workspace_pages': [
-                {'name': 'Selling', 'title': 'Selling'},
+                {
+                  'name': 'Selling',
+                  'title': 'Selling',
+                  'sidebar_items': [
+                    {'type': 'Section Break', 'label': 'Reports'},
+                    {'type': 'Link', 'link_type': 'Report', 'link_to': 'Sales Person-wise Transaction Summary'},
+                  ],
+                },
               ],
             },
           }));
@@ -50,6 +57,9 @@ void main() {
       expect(workspaces.single['name'], 'Selling');
       expect(workspaces.single['links'], isA<List>());
       expect(workspaces.single['shortcuts'], isA<List>());
+      expect(workspaces.single['sidebar_items'], isA<List>());
+      expect(workspaces.single['sidebar_items'].last['link_to'],
+          'Sales Person-wise Transaction Summary');
       expect(requestedPaths, [
         '/api/method/frappe.desk.desktop.get_workspace_sidebar_items',
         '/api/method/frappe.sessions.get',
@@ -73,7 +83,13 @@ void main() {
           request.response.write(jsonEncode({
             'message': {
               'pages': [
-                {'name': 'Stock', 'title': 'Stock'},
+                {
+                  'name': 'Stock',
+                  'title': 'Stock',
+                  'sidebar_items': [
+                    {'type': 'Link', 'link_type': 'Report', 'link_to': 'Stock Ledger'},
+                  ],
+                },
               ],
             },
           }));
@@ -91,6 +107,7 @@ void main() {
       final workspaces = await api.fetchWorkspaceDirectory();
       expect(workspaces, hasLength(1));
       expect(workspaces.single['name'], 'Stock');
+      expect(workspaces.single['sidebar_items'].single['link_to'], 'Stock Ledger');
       expect(requestedPaths, [
         '/api/method/frappe.desk.desktop.get_workspace_sidebar_items',
         '/api/resource/Workspace/Stock',
