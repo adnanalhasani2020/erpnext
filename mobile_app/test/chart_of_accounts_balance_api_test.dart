@@ -77,7 +77,7 @@ void main() {
     server.listen((request) async {
       expect(request.method, 'POST');
       expect(request.uri.path, '/api/method/erpnext.accounts.doctype.account.account.update_account_number');
-      final body = jsonDecode(await request.transform(utf8.decoder).join()) as Map<String, dynamic>;
+      final body = jsonDecode(await request.cast<List<int>>().transform(utf8.decoder).join()) as Map<String, dynamic>;
       expect(body['name'], 'Cash - COMP-1');
       expect(body['account_name'], 'Cash and Bank');
       expect(body['account_number'], '1001');
