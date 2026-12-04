@@ -154,21 +154,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           .toSet()
           .toList(growable: false);
       final references = parseOptions(optionsFor('reference_type'));
-      if (mounted) setState(() {
-        _referenceTypes = references.isEmpty
-            ? const ['Sales Invoice', 'Purchase Invoice', 'Journal Entry', 'Sales Order',
-                'Purchase Order', 'Expense Claim', 'Asset', 'Loan', 'Payroll Entry',
-                'Employee Advance', 'Exchange Rate Revaluation', 'Invoice Discounting',
-                'Fees', 'Full and Final Statement', 'Payment Entry', 'Bank Transaction']
-            : references;
-      });
+      if (mounted) setState(() => _referenceTypes = references);
     } catch (_) {
-      if (mounted) setState(() {
-        _referenceTypes = const [
-          'Sales Invoice', 'Purchase Invoice', 'Payment Entry', 'Journal Entry',
-          'Expense Claim', 'Payroll Entry', 'Employee Advance', 'Asset',
-        ];
-      });
+      if (mounted) setState(() => _referenceTypes = const []);
     } finally {
       if (mounted) setState(() => _referenceTypesLoading = false);
     }
@@ -1009,7 +997,14 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               key: ValueKey('journal-reference-type-$i-${line.referenceType}'),
               initialValue: line.referenceType.isEmpty ? '' : line.referenceType,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'نوع المرجع (اختياري)'),
+              decoration: InputDecoration(
+                labelText: 'نوع المرجع (اختياري)',
+                helperText: _referenceTypesLoading
+                    ? 'جارٍ تحميل الخيارات من ERPNext...'
+                    : _referenceTypes.isEmpty
+                        ? 'خيارات نوع المرجع غير متاحة من تعريف ERPNext.'
+                        : null,
+              ),
               items: [
                 const DropdownMenuItem(value: '', child: Text('بدون مرجع')),
                 ...{
