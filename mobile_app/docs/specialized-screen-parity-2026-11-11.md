@@ -234,3 +234,6 @@ The native filter renderer now:
 - presents the report identity, filter panel and result count in a more structured mobile layout while retaining one route per ERPNext Report link.
 
 ERPNext remains authoritative for report execution, calculations, access permissions and result data. This does not reproduce arbitrary JavaScript callbacks, dependent query constraints embedded only in get_data/get_query, saved report variants, prepared-report lifecycle, or advanced chart drill-down. Such filters must remain visible as unsupported rather than silently executing untrusted script code. Regression coverage verifies safe static extraction and confirms dynamic callbacks/default expressions are not executed.
+
+
+Stock Balance is a special case: its report script delegates the filter definition to ERPNext's shared get_stock_balance_report_settings helper, so get_script does not return an inline filters array. The mobile API now provides a narrow declarative metadata fallback for that exact standard helper, including its date, company, item, warehouse, valuation, UOM and stock-display filters. Warehouse, Cost Center and Account link selectors preserve the company scope; Stock Balance item selection additionally preserves its stock-item and selected item-group constraints. No helper code is executed.
