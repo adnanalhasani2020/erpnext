@@ -14,6 +14,7 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final seen = <String>{};
     server.listen((request) async {
+      try {
       request.response.headers.contentType = ContentType.json;
       final doctype = request.uri.pathSegments.last;
       seen.add(doctype);
@@ -41,7 +42,12 @@ void main() {
           request.response.statusCode = HttpStatus.notFound;
           request.response.write(jsonEncode({'message': 'Unexpected doctype'}));
       }
-      await request.response.close();
+      } catch (error) {
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'error': error.toString()}));
+      } finally {
+        await request.response.close();
+      }
     });
     api.configure('http://127.0.0.1:${server.port}');
     try {
@@ -61,6 +67,7 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final seen = <String>{};
     server.listen((request) async {
+      try {
       request.response.headers.contentType = ContentType.json;
       final doctype = request.uri.pathSegments.last;
       seen.add(doctype);
@@ -83,7 +90,12 @@ void main() {
         _ => <String, dynamic>{'name': 'unexpected'},
       };
       request.response.write(jsonEncode({'data': [sample]}));
-      await request.response.close();
+      } catch (error) {
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'error': error.toString()}));
+      } finally {
+        await request.response.close();
+      }
     });
     api.configure('http://127.0.0.1:${server.port}');
     try {
@@ -105,6 +117,7 @@ void main() {
   test('customer and supplier directory responses retain ERPNext contact details', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
+      try {
       request.response.headers.contentType = ContentType.json;
       final doctype = request.uri.pathSegments.last;
       final fields = request.uri.queryParameters['fields'] ?? '';
@@ -140,7 +153,12 @@ void main() {
         request.response.statusCode = HttpStatus.notFound;
         request.response.write(jsonEncode({'message': 'Unexpected doctype'}));
       }
-      await request.response.close();
+      } catch (error) {
+        request.response.statusCode = HttpStatus.internalServerError;
+        request.response.write(jsonEncode({'error': error.toString()}));
+      } finally {
+        await request.response.close();
+      }
     });
     api.configure('http://127.0.0.1:${server.port}');
     try {
