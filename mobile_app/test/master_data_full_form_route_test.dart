@@ -66,7 +66,9 @@ void main() {
         home: MasterDataPage(api: api, companies: const []),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('فتح النموذج الكامل وحقول ERPNext'));
+      await tester.tap(find.byTooltip('تعديل سريع'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('فتح النموذج الكامل وحقول ERPNext الإضافية'));
       await tester.pumpAndSettle();
 
       expect(find.text('تعديل الأصناف'), findsOneWidget);
