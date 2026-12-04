@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:erpnext_mobile/api/frappe_api.dart';
 import 'package:erpnext_mobile/models/erp_models.dart';
 import 'package:erpnext_mobile/financial_reports_page.dart';
+import 'package:erpnext_mobile/workspace_report_page.dart';
 
 void main() {
   testWidgets('inventory valuation groups Bin stock value by company currency', (tester) async {
@@ -159,6 +160,81 @@ void main() {
       expect(find.text('القوائم المالية'), findsOneWidget);
       expect(find.text('دفتر حركة المخزون'), findsOneWidget);
       expect(requestedPaths, isEmpty);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
+  testWidgets('workspace query report supports native search and sortable columns', (tester) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path.endsWith('/frappe.desk.query_report.get_script')) {
+        request.response.write(jsonEncode({'message': {
+          'filters': [
+            {'fieldname': 'company', 'label': 'الشركة', 'fieldtype': 'Data', 'default': 'Company A'},
+          ],
+        }}));
+      } else if (request.uri.path.endsWith('/frappe.desk.query_report.run')) {
+        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+        expect(body['report_name'], 'Sales Register');
+        expect((body['filters'] as Map)['company'], 'Company A');
+        request.response.write(jsonEncode({'message': {
+          'columns': [
+            {'fieldname': 'invoice', 'label': 'الفاتورة'},
+            {'fieldname': 'amount', 'label': 'المبلغ'},
+          ],
+          'result': [
+            ['INV-001', 10],
+            ['INV-002', 25],
+          ],
+          'report_summary': [],
+          'chart': {
+            'type': 'percentage',
+            'title': 'توزيع المبيعات',
+            'data': {
+              'labels': ['الأول', 'الثاني'],
+              'datasets': [{'name': 'المبيعات', 'values': [10, 30]}],
+            },
+          },
+        }}));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write(jsonEncode({'message': 'Not found'}));
+      }
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        home: WorkspaceReportPage(
+          api: api,
+          reportName: 'Sales Register',
+          companies: const [ErpCompany(name: 'Company A', defaultCurrency: 'YER')],
+        ),
+      ));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      expect(find.text('الشركة'), findsOneWidget);
+      await tester.tap(find.text('تشغيل التقرير'));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump();
+      expect(find.text('توزيع المبيعات'), findsOneWidget);
+      expect(find.textContaining('25.0%'), findsOneWidget);
+      expect(find.textContaining('75.0%'), findsOneWidget);
+      expect(find.text('INV-001'), findsOneWidget);
+      expect(find.text('INV-002'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'بحث داخل نتائج التقرير'), 'INV-002');
+      await tester.pump();
+      expect(find.text('INV-002'), findsOneWidget);
+      expect(find.text('INV-001'), findsNothing);
+      expect(find.textContaining('1 من 2'), findsOneWidget);
+      await tester.tap(find.text('المبلغ'));
+      await tester.pump();
+      expect(find.text('INV-002'), findsOneWidget);
     } finally {
       api.dispose();
       await server.close(force: true);
