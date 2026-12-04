@@ -464,7 +464,7 @@ class _PayrollPageState extends State<PayrollPage> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     key: ValueKey('payroll-currency-${_currencyController.text}'),
-                    initialValue: _currencyController.text.isEmpty ? null : _currencyController.text,
+                    initialValue: _currencies.any((row) => row['name']?.toString() == _currencyController.text) ? _currencyController.text : null,
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: 'عملة الرواتب',
