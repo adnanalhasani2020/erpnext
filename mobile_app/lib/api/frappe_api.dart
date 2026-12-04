@@ -95,6 +95,10 @@ class FrappeApi extends _FrappeApiCore with MasterDataApiMixin, InventoryApiMixi
       'UOM': ['name', 'uom_name', 'must_be_whole_number', 'enabled'],
       'Supplier Group': ['name', 'supplier_group_name', 'parent_supplier_group', 'is_group', 'disabled'],
       'Price List': ['name', 'price_list_name', 'currency', 'buying', 'selling', 'enabled'],
+      // Read-only reference doctypes used by searchable link-field pickers.
+      'Currency': ['name', 'currency_name', 'symbol', 'enabled'],
+      'Country': ['name'],
+      'Employee': ['name', 'employee_name', 'status', 'company'],
     };
 
   static const core.Map<String, Set<String>> _masterDataWritableFields = {
