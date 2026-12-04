@@ -249,3 +249,6 @@ For trend reports, the current Fiscal Year default is resolved from the ERPNext 
 
 
 The report runner also validates required MultiSelectList selections and retains explicitly hidden filter values in the server request while keeping those controls out of the visible filter panel. Filters hidden by a dependency expression remain omitted until their dependency becomes active.
+
+
+Native report filter dependency callbacks for the common commercial reports are mirrored explicitly rather than executed: changing the Sales/Purchase Analytics tree type clears the previous entity and changes its label/target; Sales Order Analysis clears selected orders when its date range changes and keeps its two grouping toggles mutually exclusive; Stock Ledger updates its serial/batch bundle flag from the batch filter; General Ledger clears party details when party type changes and switches voucher categorization when a voucher number is entered; Accounts Receivable clears the party selection when party type changes and only shows Customer Group for Customer.
