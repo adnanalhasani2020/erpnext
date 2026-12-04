@@ -246,3 +246,6 @@ The shared ERPNext Sales/Purchase Trends filter objects are also mirrored as dec
 
 
 For trend reports, the current Fiscal Year default is resolved from the ERPNext Fiscal Year records using the current date range, rather than approximating a fiscal calendar locally. If the user lacks permission to read Fiscal Year records, the selector remains available for manual selection.
+
+
+The report runner also validates required MultiSelectList selections and retains explicitly hidden filter values in the server request while keeping those controls out of the visible filter panel. Filters hidden by a dependency expression remain omitted until their dependency becomes active.
