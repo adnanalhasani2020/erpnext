@@ -1487,7 +1487,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
       keyboardType: const {'Int','Float','Currency','Percent'}.contains(type)
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
-      readOnly: isDate || isDateTime,
+      readOnly: isDate || isDateTime || isLink,
       decoration: InputDecoration(
         labelText: label,
         isDense: true,
