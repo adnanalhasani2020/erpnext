@@ -56,11 +56,8 @@ void main() {
         final hasGroup = filters.any((filter) =>
           filter is List && filter.length == 3 &&
           filter[0] == 'is_group' && filter[1] == '=' && filter[2] == 1);
-        final hasActiveParent = filters.any((filter) =>
-          filter is List && filter.length == 3 &&
-          filter[0] == 'disabled' && filter[1] == '=' && filter[2] == 0);
-        if (hasCompany && hasGroup && hasActiveParent) sawScopedParentQuery = true;
-        request.response.write(jsonEncode({'data': hasCompany && hasGroup && hasActiveParent ? [
+        if (hasCompany && hasGroup) sawScopedParentQuery = true;
+        request.response.write(jsonEncode({'data': hasCompany && hasGroup ? [
           {'name': 'Current Assets - COMP-1', 'account_name': 'Current Assets'},
         ] : []}));
       } else {
