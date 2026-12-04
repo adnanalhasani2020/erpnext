@@ -106,7 +106,7 @@ class FrappeApi extends _FrappeApiCore with MasterDataApiMixin, InventoryApiMixi
       'Cost Center': ['name', 'cost_center_name', 'company', 'is_group', 'disabled', 'lft', 'rgt'],
       'Project': ['name', 'project_name', 'company', 'status'],
       'Department': ['name', 'department_name', 'company', 'parent_department', 'is_group', 'disabled'],
-      'Designation': ['name', 'designation_name', 'disabled'],
+      'Designation': ['name', 'designation_name'],
       'Leave Type': ['name', 'is_lwp', 'is_ppl', 'max_days_allowed'],
       'Account': ['name', 'account_name', 'company', 'account_type', 'root_type', 'is_group', 'disabled'],
     };
