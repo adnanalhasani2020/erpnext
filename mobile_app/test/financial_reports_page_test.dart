@@ -218,6 +218,8 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
       expect(find.text('الشركة'), findsOneWidget);
+      await tester.tap(find.text('تضمين معاملات نقاط البيع'));
+      await tester.pump();
       await tester.tap(find.text('تشغيل التقرير'));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
@@ -246,6 +248,7 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     var reportAccount = '';
     var reportName = '';
+    var includePosTransactions = 0;
     var companyScoped = false;
     server.listen((request) async {
       request.response.headers.contentType = ContentType.json;
@@ -273,6 +276,7 @@ void main() {
         final filters = body['filters'] as Map;
         reportAccount = filters['account']?.toString() ?? '';
         reportName = body['report_name']?.toString() ?? '';
+        includePosTransactions = filters['include_pos_transactions'] as int? ?? 0;
         request.response.write(jsonEncode({'message': {
           'columns': [{'fieldname': 'account', 'label': 'الحساب'}],
           'result': [{'account': reportAccount}],
@@ -324,6 +328,7 @@ void main() {
       await tester.pump();
       expect(reportAccount, 'Bank - AC');
       expect(reportName, 'Bank Reconciliation Statement');
+      expect(includePosTransactions, 1);
       expect(companyScoped, isTrue);
     } finally {
       api.dispose();
