@@ -684,7 +684,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             ),
             children: [
             TextFormField(
-              key: ValueKey('journal-bank-account-$i-\${line.bankAccount.text}'),
+              key: ValueKey('journal-bank-account-$i-${line.bankAccount.text}'),
               controller: line.bankAccount,
               readOnly: true,
               enabled: !_saving && !_submitting,
@@ -704,7 +704,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              key: ValueKey('journal-is-advance-$i-\${line.isAdvance}'),
+              key: ValueKey('journal-is-advance-$i-${line.isAdvance}'),
               initialValue: line.isAdvance,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'هل هذا السطر سلفة؟'),
@@ -717,7 +717,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               },
             ),
             TextFormField(
-              key: ValueKey('journal-reference-due-date-$i-\${line.referenceDueDate.text}'),
+              key: ValueKey('journal-reference-due-date-$i-${line.referenceDueDate.text}'),
               controller: line.referenceDueDate,
               readOnly: true,
               enabled: !_saving && !_submitting && line.referenceType.isNotEmpty,
