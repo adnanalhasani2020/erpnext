@@ -363,6 +363,22 @@ mixin AccountingApiMixin on _FrappeApiCore {
             throw FormatException('المشروع $project غير صالح أو لا يتبع الشركة المحددة.');
           }
         }
+        final bankAccount = row['bank_account']?.toString().trim() ?? '';
+        if (bankAccount.isNotEmpty) {
+          final bankResponse = await _send(
+            'GET',
+            '/api/resource/Bank%20Account/' + Uri.encodeComponent(bankAccount),
+          );
+          final bankData = _decode(bankResponse.body);
+          final bankDoc = bankData['data'];
+          if (bankResponse.statusCode < 200 || bankResponse.statusCode >= 300 ||
+              bankDoc is! core.Map<String, dynamic> || bankDoc['name'] != bankAccount ||
+              bankDoc['company'] != normalizedCompany ||
+              bankDoc['is_company_account'] != 1 && bankDoc['is_company_account'] != true ||
+              bankDoc['disabled'] == 1 || bankDoc['disabled'] == true) {
+            throw FormatException('حساب البنك $bankAccount غير صالح أو لا يتبع الشركة المحددة.');
+          }
+        }
         final partyType = row['party_type']?.toString().trim() ?? '';
         final party = row['party']?.toString().trim() ?? '';
         if (partyType.isEmpty != party.isEmpty) {
@@ -399,6 +415,19 @@ mixin AccountingApiMixin on _FrappeApiCore {
             throw FormatException('المستند المرجعي $referenceName غير صالح أو لا يتبع الشركة المحددة.');
           }
         }
+        final referenceDueDate = row['reference_due_date']?.toString().trim() ?? '';
+        if (referenceDueDate.isNotEmpty) {
+          final parsedDueDate = DateTime.tryParse(referenceDueDate);
+          if (referenceType.isEmpty || parsedDueDate == null ||
+              parsedDueDate.toIso8601String().substring(0, 10) != referenceDueDate) {
+            throw FormatException('تاريخ استحقاق المرجع يجب أن يكون تاريخاً صحيحاً مع تحديد نوع المرجع للحساب $account.');
+          }
+        }
+        final isAdvance = row['is_advance']?.toString().trim() ?? '';
+        if (isAdvance.isNotEmpty && !const {'No', 'Yes'}.contains(isAdvance)) {
+          throw FormatException('قيمة السلفة غير صالحة للحساب $account.');
+        }
+        final userRemark = row['user_remark']?.toString() ?? '';
         final againstType = row['against_voucher_type']?.toString().trim() ?? '';
         final againstVoucher = row['against_voucher']?.toString().trim() ?? '';
         if (againstType.isEmpty != againstVoucher.isEmpty) {
@@ -422,6 +451,10 @@ mixin AccountingApiMixin on _FrappeApiCore {
           'credit': baseCredit,
           if (costCenter.isNotEmpty) 'cost_center': costCenter,
           if (project.isNotEmpty) 'project': project,
+          if (bankAccount.isNotEmpty) 'bank_account': bankAccount,
+          if (referenceDueDate.isNotEmpty) 'reference_due_date': referenceDueDate,
+          if (isAdvance.isNotEmpty) 'is_advance': isAdvance,
+          if (userRemark.trim().isNotEmpty) 'user_remark': userRemark.trim(),
           if (partyType.isNotEmpty) 'party_type': partyType,
           if (party.isNotEmpty) 'party': party,
           if (referenceType.isNotEmpty) 'reference_type': referenceType,
