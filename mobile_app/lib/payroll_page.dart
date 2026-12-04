@@ -36,6 +36,7 @@ class _PayrollPageState extends State<PayrollPage> {
   List<core.Map<String, dynamic>> _costCenters = [];
   List<core.Map<String, dynamic>> _payableAccounts = [];
   List<core.Map<String, dynamic>> _bankAccounts = [];
+  List<core.Map<String, dynamic>> _currencies = [];
   List<core.Map<String, dynamic>> _entries = [];
   bool _loadingSetup = false;
   bool _loadingEntries = false;
@@ -94,6 +95,7 @@ class _PayrollPageState extends State<PayrollPage> {
         widget.api.fetchPayrollCostCenters(company: company),
         widget.api.fetchAccountingAccounts(company: company),
         widget.api.fetchBankAccounts(company: company),
+        widget.api.fetchMasterDataOptions('Currency'),
       ]);
       if (!mounted || generation != _setupGeneration || company != _company ||
           sessionGeneration != widget.api.sessionGeneration) return;
@@ -101,10 +103,17 @@ class _PayrollPageState extends State<PayrollPage> {
         row['account_type'] == 'Payable' &&
         row['is_group'] != 1 && row['is_group'] != true
       ).toList();
+      final currencies = (results[3] as List<core.Map<String, dynamic>>)
+          .where((row) => row['enabled'] != 0 && row['enabled'] != false)
+          .toList(growable: false);
       setState(() {
         _costCenters = results[0];
         _payableAccounts = accounts;
         _bankAccounts = results[2];
+        _currencies = currencies;
+        _currencyController.text = currencies.any((row) => row['name']?.toString() == _currency)
+            ? _currency
+            : (currencies.isEmpty ? _currency : currencies.first['name']?.toString() ?? _currency);
         _costCenter = _costCenters.isEmpty ? null : _costCenters.first['name']?.toString();
         _payableAccount = _payableAccounts.isEmpty ? null : _payableAccounts.first['name']?.toString();
         _bankAccount = _bankAccounts.isEmpty ? null : _bankAccounts.first['name']?.toString();
@@ -453,13 +462,22 @@ class _PayrollPageState extends State<PayrollPage> {
                     onChanged: _saving ? null : (value) => setState(() => _bankAccount = value),
                   ),
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _currencyController,
-                    textCapitalization: TextCapitalization.characters,
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('payroll-currency-${_currencyController.text}'),
+                    initialValue: _currencyController.text.isEmpty ? null : _currencyController.text,
+                    isExpanded: true,
                     decoration: InputDecoration(
                       labelText: 'عملة الرواتب',
                       helperText: 'عملة الشركة الافتراضية: ${_currency.isEmpty ? 'غير محددة' : _currency}. يجب أن تطابق تعيينات هياكل الرواتب.',
                     ),
+                    items: _currencies.map((row) {
+                      final code = row['name']?.toString() ?? '';
+                      final name = row['currency_name']?.toString() ?? code;
+                      return DropdownMenuItem(value: code, child: Text('$name • $code', overflow: TextOverflow.ellipsis));
+                    }).toList(),
+                    onChanged: _saving || _currencies.isEmpty ? null : (value) {
+                      if (value != null) setState(() => _currencyController.text = value);
+                    },
                   ),
                   const SizedBox(height: 10),
                   TextField(
