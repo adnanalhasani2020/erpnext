@@ -251,6 +251,24 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     setState(() => _values[fieldname] = value);
   }
 
+  List<List<dynamic>> _reportLinkFilters(String target) {
+    final filters = <List<dynamic>>[];
+    final company = _values['company']?.toString().trim() ?? '';
+    if (company.isNotEmpty && const {'Warehouse', 'Cost Center', 'Account', 'Project'}.contains(target)) {
+      filters.add(['company', '=', company]);
+    }
+    if (target == 'Warehouse') {
+      final warehouseType = _values['warehouse_type']?.toString().trim() ?? '';
+      if (warehouseType.isNotEmpty) filters.add(['warehouse_type', '=', warehouseType]);
+    }
+    if (target == 'Item') {
+      filters.add(['is_stock_item', '=', 1]);
+      final itemGroup = _values['item_group']?.toString().trim() ?? '';
+      if (itemGroup.isNotEmpty) filters.add(['item_group', '=', itemGroup]);
+    }
+    return filters;
+  }
+
   Future<String?> _pickLinkValue(String target) async {
     if (target.trim().isEmpty) return null;
     final query = TextEditingController();
@@ -275,6 +293,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
           fields: displayFields,
           search: query.text.trim(),
           searchFields: displayFields,
+          filters: _reportLinkFilters(target),
         );
       } catch (exception) {
         error = exception.toString().replaceFirst('Exception: ', '');
@@ -385,6 +404,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                 fields: displayFields,
                 search: query.text.trim(),
                 searchFields: displayFields,
+                filters: _reportLinkFilters(target),
               );
             } catch (exception) {
               error = exception.toString().replaceFirst('Exception: ', '');
