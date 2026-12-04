@@ -340,11 +340,12 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
                     if (value == null || value.toString().isEmpty) continue;
                     values.add('${childField['label'] ?? childKey}: $value');
                   }
-                  final title = [
+                  final titleParts = [
                     row['account'], row['item_code'], row['item'], row['employee'],
                     row['warehouse'], row['expense_type'], row['name'],
                   ].where((value) => value != null && value.toString().isNotEmpty)
-                      .map((value) => value.toString()).firstOrNull ?? 'صف ${entry.key + 1}';
+                      .map((value) => value.toString()).toList();
+                  final title = titleParts.isEmpty ? 'صف ${entry.key + 1}' : titleParts.first;
                   return ListTile(
                     dense: true,
                     title: Text(title),
