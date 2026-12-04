@@ -132,7 +132,7 @@ mixin AccountingApiMixin on _FrappeApiCore {
         baseUrl: _baseUrl,
         resource: 'Account',
         fields: const ['name', 'account_name', 'parent_account', 'account_type',
-          'root_type', 'account_currency', 'company', 'is_group', 'disabled', 'lft', 'rgt'],
+          'root_type', 'account_currency', 'account_number', 'company', 'is_group', 'disabled', 'lft', 'rgt'],
         filters: [
           ['company', '=', normalizedCompany],
           if (rootType != null && rootType.trim().isNotEmpty) ['root_type', '=', rootType.trim()],
@@ -159,6 +159,72 @@ mixin AccountingApiMixin on _FrappeApiCore {
           .where((row) => row['company'] == normalizedCompany)
           .map((row) => core.Map<String, dynamic>.from(row)).toList(growable: false);
     }
+
+  Future<List<core.Map<String, dynamic>>> fetchChartOfAccountsBalances({
+    required String company,
+  }) async {
+    final normalizedCompany = company.trim();
+    if (normalizedCompany.isEmpty) throw const FormatException('حدد الشركة لعرض أرصدة دليل الحسابات.');
+    final settingsUri = Uri.parse('$_baseUrl/api/method/frappe.client.get_single_value')
+        .replace(queryParameters: {
+          'doctype': 'Accounts Settings',
+          'field': 'show_balance_in_coa',
+        });
+    final settingsResponse = await _sendUri('GET', settingsUri);
+    final settingsData = _decode(settingsResponse.body);
+    if (settingsResponse.statusCode < 200 || settingsResponse.statusCode >= 300) {
+      throw Exception(_message(settingsData, 'تعذر قراءة إعداد عرض الأرصدة في دليل الحسابات.'));
+    }
+    final showBalances = settingsData['message'] == true ||
+        settingsData['message'] == 1 ||
+        settingsData['message']?.toString() == '1';
+    if (!showBalances) return const [];
+
+    final balancesUri = Uri.parse('$_baseUrl/api/method/erpnext.accounts.utils.get_account_balances_coa')
+        .replace(queryParameters: {
+          'company': normalizedCompany,
+          'include_default_fb_balances': '1',
+        });
+    final balancesResponse = await _sendUri('GET', balancesUri);
+    final balancesData = _decode(balancesResponse.body);
+    if (balancesResponse.statusCode < 200 || balancesResponse.statusCode >= 300) {
+      throw Exception(_message(balancesData, 'تعذر تحميل أرصدة الحسابات. تحقق من صلاحية قراءة GL Entry.'));
+    }
+    final balanceRows = balancesData['message'];
+    if (balanceRows is! List) throw const FormatException('استجابة أرصدة دليل الحسابات غير متوقعة.');
+    return balanceRows.whereType<core.Map<String, dynamic>>()
+        .where((row) => row['value']?.toString().isNotEmpty == true)
+        .map((row) => core.Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<String> updateAccountingAccountNameAndNumber({
+    required String name,
+    required String accountName,
+    String? accountNumber,
+  }) async {
+    final id = name.trim();
+    final label = accountName.trim();
+    final number = accountNumber?.trim() ?? '';
+    if (id.isEmpty || label.isEmpty) {
+      throw const FormatException('رمز الحساب واسمه مطلوبان لتحديث اسم الحساب أو رقمه.');
+    }
+    final response = await _sendJson(
+      'POST',
+      '/api/method/erpnext.accounts.doctype.account.account.update_account_number',
+      {
+        'name': id,
+        'account_name': label,
+        'account_number': number,
+      },
+    );
+    final data = _decode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(data, 'تعذر تحديث اسم الحساب أو رقمه عبر ERPNext.'));
+    }
+    final updatedName = data['message']?.toString().trim() ?? '';
+    return updatedName.isEmpty ? id : updatedName;
+  }
 
   Future<core.Map<String, dynamic>> saveAccountingAccount({
       String? name, required String company, required String accountName,
