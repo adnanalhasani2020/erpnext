@@ -7,7 +7,7 @@ import 'package:erpnext_mobile/api/frappe_api.dart';
 import 'package:erpnext_mobile/master_data_page.dart';
 
 void main() {
-  testWidgets('master-data directory opens the full metadata-driven ERPNext form', (tester) async {
+  testWidgets('master-data quick editor opens the full metadata-driven ERPNext form', (tester) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       request.response.headers.contentType = ContentType.json;
