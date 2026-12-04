@@ -700,7 +700,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       Text(_editing == null ? 'إنشاء قيد جديد' : 'تعديل المسودة $_editing', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
       DropdownButtonFormField<String>(
-        key: ValueKey('journal-entry-voucher-type-' + _entryVoucherType),
+        key: ValueKey('journal-entry-voucher-type-' + _entryVoucherType + '-' + _voucherTypes.join('|')),
         initialValue: _voucherTypes.contains(_entryVoucherType) ? _entryVoucherType : null,
         isExpanded: true,
         decoration: const InputDecoration(labelText: 'نوع القيد'),
@@ -759,7 +759,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             decoration: const InputDecoration(labelText: 'تاريخ الاستحقاق', suffixIcon: Icon(Icons.calendar_today)),
           ),
           DropdownButtonFormField<String>(
-            key: ValueKey('journal-is-opening-$_isOpening'),
+            key: ValueKey('journal-is-opening-$_isOpening-${_openingOptions.join('|')}'),
             initialValue: _openingOptions.contains(_isOpening) ? _isOpening : null,
             decoration: InputDecoration(
               labelText: 'قيد افتتاحي؟',
@@ -982,7 +982,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                key: ValueKey('journal-is-advance-$i-${line.isAdvance}'),
+                key: ValueKey('journal-is-advance-$i-${line.isAdvance}-${_advanceOptions.join('|')}'),
                 initialValue: _advanceOptions.contains(line.isAdvance) ? line.isAdvance : null,
                 isExpanded: true,
                 decoration: InputDecoration(
