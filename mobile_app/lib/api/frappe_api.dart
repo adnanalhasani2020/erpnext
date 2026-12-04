@@ -109,6 +109,9 @@ class FrappeApi extends _FrappeApiCore with MasterDataApiMixin, InventoryApiMixi
       'Designation': ['name', 'designation_name'],
       'Leave Type': ['name', 'is_lwp', 'is_ppl', 'max_days_allowed'],
       'Account': ['name', 'account_name', 'company', 'account_type', 'root_type', 'is_group', 'disabled'],
+      'Company': ['name', 'abbr', 'default_currency'],
+      'Sales Partner': ['name', 'partner_name', 'commission_rate', 'disabled'],
+      'Campaign': ['name', 'campaign_name', 'status'],
     };
 
   static const core.Map<String, Set<String>> _masterDataWritableFields = {
