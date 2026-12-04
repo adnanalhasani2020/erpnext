@@ -259,7 +259,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
             refresh(() {
               final filtered = page.whereType<core.Map<String, dynamic>>().where((row) {
                 if (row['disabled'] == 1 || row['disabled'] == true) return false;
-                if ((doctype == 'UOM' || doctype == 'Sales Person' || doctype == 'Price List') && (row['enabled'] == 0 || row['enabled'] == false)) return false;
+                if ((doctype == 'UOM' || doctype == 'Sales Person' || doctype == 'Price List' || doctype == 'Currency') && (row['enabled'] == 0 || row['enabled'] == false)) return false;
                 if (doctype == 'Price List' && row['selling'] != 1 && row['selling'] != true) return false;
                 if (groupsOnly && row['is_group'] != 1 && row['is_group'] != true) return false;
                 if (sameCompany && row['company'] != company) return false;
