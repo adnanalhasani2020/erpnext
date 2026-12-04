@@ -261,7 +261,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       final warehouseType = _values['warehouse_type']?.toString().trim() ?? '';
       if (warehouseType.isNotEmpty) filters.add(['warehouse_type', '=', warehouseType]);
     }
-    if (target == 'Item') {
+    if (target == 'Item' && widget.reportName == 'Stock Balance') {
       filters.add(['is_stock_item', '=', 1]);
       final itemGroup = _values['item_group']?.toString().trim() ?? '';
       if (itemGroup.isNotEmpty) filters.add(['item_group', '=', itemGroup]);
