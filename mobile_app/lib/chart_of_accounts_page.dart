@@ -707,14 +707,15 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             icon: const Icon(Icons.tune_outlined),
             label: const Text('فتح نموذج الحساب الكامل'),
           ),
-          OutlinedButton.icon(
-            onPressed: () {
-              Navigator.pop(sheetContext);
-              _updateAccountNameAndNumber(row);
-            },
-            icon: const Icon(Icons.drive_file_rename_outline),
-            label: const Text('تحديث اسم/رقم الحساب'),
-          ),
+          if (row['parent_account']?.toString().trim().isNotEmpty == true)
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                _updateAccountNameAndNumber(row);
+              },
+              icon: const Icon(Icons.drive_file_rename_outline),
+              label: const Text('تحديث اسم/رقم الحساب'),
+            ),
           if (!(row['is_group'] == 1 || row['is_group'] == true))
             FilledButton.icon(
               onPressed: () {
