@@ -110,17 +110,20 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     try {
       final meta = await widget.api.fetchDocTypeMeta('Journal Entry');
       final fields = (meta['fields'] as List? ?? const []).whereType<core.Map>();
-      final raw = fields
-          .where((field) => field['fieldname'] == 'voucher_type')
+      String optionsFor(String fieldname) => fields
+          .where((field) => field['fieldname'] == fieldname)
           .map((field) => field['options']?.toString() ?? '')
           .firstWhere((value) => value.isNotEmpty, orElse: () => '');
-      final options = raw.split('\n')
+      List<String> parseOptions(String raw) => raw.split('\n')
           .map((value) => value.trim())
           .where((value) => value.isNotEmpty)
           .toSet()
           .toList(growable: false);
+      final options = parseOptions(optionsFor('voucher_type'));
+      final openingOptions = parseOptions(optionsFor('is_opening'));
       if (mounted) setState(() {
         _voucherTypes = options;
+        _openingOptions = openingOptions;
         if (!_voucherTypes.contains(_entryVoucherType)) {
           _entryVoucherType = _voucherTypes.contains('Journal Entry')
               ? 'Journal Entry'
@@ -131,7 +134,10 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
         }
       });
     } catch (_) {
-      if (mounted) setState(() => _voucherTypes = const []);
+      if (mounted) setState(() {
+        _voucherTypes = const [];
+        _openingOptions = const [];
+      });
     } finally {
       if (mounted) setState(() => _voucherTypesLoading = false);
     }
@@ -154,9 +160,16 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           .toSet()
           .toList(growable: false);
       final references = parseOptions(optionsFor('reference_type'));
-      if (mounted) setState(() => _referenceTypes = references);
+      final advanceOptions = parseOptions(optionsFor('is_advance'));
+      if (mounted) setState(() {
+        _referenceTypes = references;
+        _advanceOptions = advanceOptions;
+      });
     } catch (_) {
-      if (mounted) setState(() => _referenceTypes = const []);
+      if (mounted) setState(() {
+        _referenceTypes = const [];
+        _advanceOptions = const [];
+      });
     } finally {
       if (mounted) setState(() => _referenceTypesLoading = false);
     }
@@ -728,15 +741,23 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             decoration: const InputDecoration(labelText: 'تاريخ الاستحقاق', suffixIcon: Icon(Icons.calendar_today)),
           ),
           DropdownButtonFormField<String>(
-            initialValue: _isOpening,
-            decoration: const InputDecoration(labelText: 'قيد افتتاحي؟'),
-            items: const [
-              DropdownMenuItem(value: 'No', child: Text('لا')),
-              DropdownMenuItem(value: 'Yes', child: Text('نعم')),
-            ],
-            onChanged: _saving || _submitting ? null : (value) {
-              if (value != null) setState(() => _isOpening = value);
-            },
+            key: ValueKey('journal-is-opening-$_isOpening'),
+            initialValue: _openingOptions.contains(_isOpening) ? _isOpening : null,
+            decoration: InputDecoration(
+              labelText: 'قيد افتتاحي؟',
+              helperText: _openingOptions.isEmpty
+                  ? 'خيارات القيد الافتتاحي غير متاحة من تعريف ERPNext.'
+                  : null,
+            ),
+            items: _openingOptions.map((value) => DropdownMenuItem(
+              value: value,
+              child: Text(value == 'Yes' ? 'نعم' : value == 'No' ? 'لا' : value),
+            )).toList(),
+            onChanged: _saving || _submitting || _openingOptions.isEmpty
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _isOpening = value);
+                  },
           ),
           TextFormField(
             controller: _modeOfPayment,
@@ -943,16 +964,23 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               key: ValueKey('journal-is-advance-$i-${line.isAdvance}'),
-              initialValue: line.isAdvance,
+              initialValue: _advanceOptions.contains(line.isAdvance) ? line.isAdvance : null,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'هل هذا السطر سلفة؟'),
-              items: const [
-                DropdownMenuItem(value: 'No', child: Text('لا')),
-                DropdownMenuItem(value: 'Yes', child: Text('نعم')),
-              ],
-              onChanged: _saving || _submitting ? null : (value) {
-                if (value != null) setState(() => line.isAdvance = value);
-              },
+              decoration: InputDecoration(
+                labelText: 'هل هذا السطر سلفة؟',
+                helperText: _advanceOptions.isEmpty
+                    ? 'خيارات السلفة غير متاحة من تعريف ERPNext.'
+                    : null,
+              ),
+              items: _advanceOptions.map((value) => DropdownMenuItem(
+                value: value,
+                child: Text(value == 'No' ? 'لا' : value == 'Yes' ? 'نعم' : value),
+              )).toList(),
+              onChanged: _saving || _submitting || _advanceOptions.isEmpty
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => line.isAdvance = value);
+                    },
             ),
             TextFormField(
               key: ValueKey('journal-reference-due-date-$i-${line.referenceDueDate.text}'),
