@@ -104,6 +104,7 @@ void main() {
   test('fetchWorkspaceQuickListRows applies interactive search with the saved Workspace filters', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final requestedSearch = <String>[];
+    final requestedBaseFilters = <String>[];
     final serverTask = () async {
       await for (final request in server) {
         request.response.headers.contentType = ContentType.json;
@@ -123,7 +124,9 @@ void main() {
           }));
         } else if (request.uri.path == '/api/resource/Sales Order') {
           final rawOrFilters = request.uri.queryParameters['or_filters'];
+          final rawFilters = request.uri.queryParameters['filters'];
           if (rawOrFilters != null) requestedSearch.add(rawOrFilters);
+          if (rawFilters != null) requestedBaseFilters.add(rawFilters);
           request.response.write(jsonEncode({
             'data': [{
               'name': 'SO-0001',
@@ -153,6 +156,9 @@ void main() {
       expect(rows.single['name'], 'SO-0001');
       expect(rows.single['_mobile_title'], 'Acme Trading');
       expect(requestedSearch, hasLength(1));
+      expect(requestedBaseFilters, hasLength(1));
+      final baseFilters = jsonDecode(requestedBaseFilters.single) as List;
+      expect(baseFilters, contains(['status', '=', 'To Deliver']));
       final searchFilters = jsonDecode(requestedSearch.single) as List;
       expect(searchFilters, contains(['name', 'like', '%Acme%']));
       expect(searchFilters, contains(['customer_name', 'like', '%Acme%']));
