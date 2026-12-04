@@ -403,6 +403,10 @@ mixin ReportsApiMixin on _FrappeApiCore {
       filters = ReportFilterParser.extractStaticFilters(script);
       if (filters.isEmpty && script.contains('get_stock_balance_report_settings()')) {
         filters = ReportFilterParser.stockBalanceFilters();
+      } else if (filters.isEmpty && script.contains('erpnext.sales_trends_filters')) {
+        filters = ReportFilterParser.salesTrendsFilters();
+      } else if (filters.isEmpty && script.contains('erpnext.purchase_trends_filters')) {
+        filters = ReportFilterParser.purchaseTrendsFilters();
       }
     }
     return <String, dynamic>{'name': name, 'filters': filters};
