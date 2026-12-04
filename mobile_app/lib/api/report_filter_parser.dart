@@ -173,6 +173,51 @@ class ReportFilterParser {
     return filters;
   }
 
+  static List<Map<String, dynamic>> salesTrendsFilters() => [
+    {'fieldname': 'company', 'label': 'Company', 'fieldtype': 'Link', 'options': 'Company'},
+    {'fieldname': 'period', 'label': 'Period', 'fieldtype': 'Select', 'options': [
+      {'value': 'Monthly', 'label': 'Monthly'},
+      {'value': 'Quarterly', 'label': 'Quarterly'},
+      {'value': 'Half-Yearly', 'label': 'Half-Yearly'},
+      {'value': 'Yearly', 'label': 'Yearly'},
+    ], 'default': 'Monthly'},
+    {'fieldname': 'based_on', 'label': 'Based On', 'fieldtype': 'Select', 'options': [
+      {'value': 'Item', 'label': 'Item'},
+      {'value': 'Item Group', 'label': 'Item Group'},
+      {'value': 'Customer', 'label': 'Customer'},
+      {'value': 'Customer Group', 'label': 'Customer Group'},
+      {'value': 'Territory', 'label': 'Territory'},
+      {'value': 'Project', 'label': 'Project'},
+    ], 'default': 'Item'},
+    {'fieldname': 'group_by', 'label': 'Group By', 'fieldtype': 'Select', 'options': [
+      '', {'value': 'Item', 'label': 'Item'}, {'value': 'Customer', 'label': 'Customer'},
+    ], 'default': ''},
+    {'fieldname': 'fiscal_year', 'label': 'Fiscal Year', 'fieldtype': 'Link', 'options': 'Fiscal Year'},
+    {'fieldname': 'item_code', 'label': 'Item', 'fieldtype': 'MultiSelectList', 'options': 'Item'},
+  ];
+
+  static List<Map<String, dynamic>> purchaseTrendsFilters() => [
+    {'fieldname': 'company', 'label': 'Company', 'fieldtype': 'Link', 'options': 'Company', 'reqd': 1},
+    {'fieldname': 'period', 'label': 'Period', 'fieldtype': 'Select', 'options': [
+      {'value': 'Monthly', 'label': 'Monthly'},
+      {'value': 'Quarterly', 'label': 'Quarterly'},
+      {'value': 'Half-Yearly', 'label': 'Half-Yearly'},
+      {'value': 'Yearly', 'label': 'Yearly'},
+    ], 'default': 'Monthly'},
+    {'fieldname': 'fiscal_year', 'label': 'Fiscal Year', 'fieldtype': 'Link', 'options': 'Fiscal Year'},
+    {'fieldname': 'based_on', 'label': 'Based On', 'fieldtype': 'Select', 'options': [
+      {'value': 'Item', 'label': 'Item'},
+      {'value': 'Item Group', 'label': 'Item Group'},
+      {'value': 'Supplier', 'label': 'Supplier'},
+      {'value': 'Supplier Group', 'label': 'Supplier Group'},
+      {'value': 'Project', 'label': 'Project'},
+    ], 'default': 'Item'},
+    {'fieldname': 'group_by', 'label': 'Group By', 'fieldtype': 'Select', 'options': [
+      '', {'value': 'Item', 'label': 'Item'}, {'value': 'Supplier', 'label': 'Supplier'},
+    ], 'default': ''},
+    {'fieldname': 'item_code', 'label': 'Item', 'fieldtype': 'MultiSelectList', 'options': 'Item'},
+  ];
+
   static List<Map<String, dynamic>> stockBalanceFilters() => [
     {'fieldname': 'company', 'label': 'Company', 'fieldtype': 'Link', 'options': 'Company'},
     {'fieldname': 'from_date', 'label': 'From Date', 'fieldtype': 'Date', 'reqd': 1},
