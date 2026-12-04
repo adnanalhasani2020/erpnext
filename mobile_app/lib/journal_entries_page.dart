@@ -31,7 +31,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
   ];
   List<core.Map<String, dynamic>> _accountOptions = [];
   List<String> _referenceTypes = const [];
-  List<String> _partyTypes = const ['Customer', 'Supplier', 'Employee', 'Shareholder'];
+  List<core.Map<String, dynamic>> _partyTypeRows = const [];
   bool _referenceTypesLoading = false;
   bool _accountsLoading = false;
   String? _accountError;
@@ -51,6 +51,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     _company = widget.companies.isEmpty ? null : widget.companies.first.name;
     _loadAccounts();
     _loadReferenceTypes();
+    _loadPartyTypes();
     _load();
   }
 
@@ -101,15 +102,13 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           .toSet()
           .toList(growable: false);
       final references = parseOptions(optionsFor('reference_type'));
-      final parties = parseOptions(optionsFor('party_type'));
       if (mounted) setState(() {
         _referenceTypes = references.isEmpty
-            ? const ['Sales Invoice', 'Purchase Invoice', 'Payment Entry', 'Journal Entry',
-                'Expense Claim', 'Payroll Entry', 'Employee Advance', 'Asset']
+            ? const ['Sales Invoice', 'Purchase Invoice', 'Journal Entry', 'Sales Order',
+                'Purchase Order', 'Expense Claim', 'Asset', 'Loan', 'Payroll Entry',
+                'Employee Advance', 'Exchange Rate Revaluation', 'Invoice Discounting',
+                'Fees', 'Full and Final Statement', 'Payment Entry', 'Bank Transaction']
             : references;
-        _partyTypes = parties.isEmpty
-            ? const ['Customer', 'Supplier', 'Employee', 'Shareholder']
-            : parties;
       });
     } catch (_) {
       if (mounted) setState(() {
@@ -117,11 +116,41 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           'Sales Invoice', 'Purchase Invoice', 'Payment Entry', 'Journal Entry',
           'Expense Claim', 'Payroll Entry', 'Employee Advance', 'Asset',
         ];
-        _partyTypes = const ['Customer', 'Supplier', 'Employee', 'Shareholder'];
       });
     } finally {
       if (mounted) setState(() => _referenceTypesLoading = false);
     }
+  }
+
+  Future<void> _loadPartyTypes() async {
+    try {
+      final rows = await widget.api.fetchDocTypeRows(
+        doctype: 'Party Type',
+        fields: const ['name', 'account_type'],
+        searchFields: const ['name'],
+      );
+      if (!mounted) return;
+      setState(() => _partyTypeRows = rows);
+    } catch (_) {
+      if (mounted) setState(() => _partyTypeRows = const []);
+    }
+  }
+
+  List<String> _partyTypesFor(_JournalLine line) {
+    final account = _accountOptions.where(
+      (row) => row['name']?.toString() == line.account.text.trim(),
+    );
+    if (account.isEmpty) return const [];
+    final accountType = account.first['account_type']?.toString() ?? '';
+    if (accountType.isEmpty) return const [];
+    return _partyTypeRows.where((row) {
+      final partyAccountType = row['account_type']?.toString() ?? '';
+      return partyAccountType == accountType ||
+          (row['name'] == 'Employee' &&
+              const {'Receivable', 'Payable'}.contains(accountType));
+    }).map((row) => row['name']?.toString() ?? '')
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
   }
 
   Future<void> _loadAccounts() async {
@@ -614,6 +643,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               if (value == null) return;
               setState(() {
                 line.account.text = value;
+               line.partyType = '';
+               line.party.clear();
                 final selected = _accountOptions.firstWhere(
                   (row) => row['name']?.toString() == value,
                   orElse: () => <String, dynamic>{},
@@ -674,7 +705,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           ),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            initiallyExpanded: line.partyType.isNotEmpty || line.referenceType.isNotEmpty,
+            initiallyExpanded: line.partyType.isNotEmpty || line.referenceType.isNotEmpty ||
+                line.bankAccount.text.isNotEmpty || line.referenceDueDate.text.isNotEmpty ||
+                line.userRemark.text.isNotEmpty || line.isAdvance == 'Yes',
             title: const Text('تفاصيل الطرف والمرجع'),
             subtitle: Text(
               [
@@ -738,13 +771,13 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               key: ValueKey('journal-party-type-$i-${line.partyType}'),
-              initialValue: line.partyType,
+              initialValue: _partyTypesFor(line).contains(line.partyType) ? line.partyType : '',
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'نوع الطرف (اختياري)'),
               items: [
                 const DropdownMenuItem(value: '', child: Text('بدون طرف')),
                 ...{
-                  ..._partyTypes,
+                  ..._partyTypesFor(line),
                   if (line.partyType.isNotEmpty) line.partyType,
                 }.map((value) => DropdownMenuItem(
                   value: value,
