@@ -554,6 +554,8 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
                         Icons.tune_outlined,
                       ),
                       initialDocumentName: widget.name,
+                      initialCreate: !editing,
+                      closeOnSave: true,
                     ),
                   ),
                 );
