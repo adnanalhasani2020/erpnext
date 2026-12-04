@@ -532,6 +532,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     }.contains(doctype);
     var referenceHasCompany = false;
     var referenceHasDisabled = false;
+    var referenceHasEnabled = false;
     var referenceHasGroup = false;
     var referenceHasStatus = false;
     if (!isMasterReference) {
@@ -543,6 +544,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             .toSet();
         referenceHasCompany = metadataFields.contains('company');
         referenceHasDisabled = metadataFields.contains('disabled');
+        referenceHasEnabled = metadataFields.contains('enabled');
         referenceHasGroup = metadataFields.contains('is_group');
         referenceHasStatus = metadataFields.contains('status');
       } catch (_) {
@@ -580,6 +582,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                             'name',
                             if (referenceHasCompany) 'company',
                             if (referenceHasDisabled) 'disabled',
+                            if (referenceHasEnabled) 'enabled',
                             if (referenceHasGroup) 'is_group',
                             if (referenceHasStatus) 'status',
                           ],
@@ -595,8 +598,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                         ['account', '=', account ?? ''],
                         ['is_company_account', '=', 1],
                         ['disabled', '=', 0],
-                      ] else if (referenceHasDisabled) ...[
-                        ['disabled', '=', 0],
+                      ] else ...[
+                        if (referenceHasDisabled) ['disabled', '=', 0],
+                        if (referenceHasEnabled) ['enabled', '=', 1],
                       ],
                     ],
                     start: more ? offset : 0,
@@ -606,6 +610,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               final eligible = page.where((row) =>
                 (row['company'] == null || row['company']?.toString() == _company) &&
                 row['disabled'] != 1 && row['disabled'] != true &&
+                row['enabled'] != 0 && row['enabled'] != false &&
                 (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true)) &&
                 (doctype != 'Employee' || row['status'] == null || row['status'] == 'Active') &&
                 (doctype != 'Bank Account' ||
