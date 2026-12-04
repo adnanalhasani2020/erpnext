@@ -302,3 +302,6 @@ The audit has also confirmed that Sales Invoice, Purchase, Stock Transfer/Delive
 
 
 Customer Profile Editor also now uses searchable ERPNext selectors for Customer Group, Territory, Currency, and Selling Price List, matching the reference behavior used by the master-data editor.
+
+
+The metadata-driven native DocType editor now treats Link and Dynamic Link inputs as selection-only: Link values open the ERPNext permission-filtered record picker, and a Dynamic Link stays unavailable until its linked DocType is selected. Standard Link filters use the same record picker instead of accepting arbitrary typed values.
