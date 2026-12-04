@@ -368,6 +368,59 @@ mixin AccountingApiMixin on _FrappeApiCore {
       return core.Map<String, dynamic>.from(doc);
     }
 
+  Future<List<core.Map<String, dynamic>>> fetchJournalEntryReferenceOptions({
+    required String account,
+    String? party,
+    String search = '',
+    int start = 0,
+  }) async {
+    final cleanAccount = account.trim();
+    final cleanParty = party?.trim() ?? '';
+    if (cleanAccount.isEmpty || start < 0) {
+      throw const FormatException('حدد الحساب المحاسبي قبل اختيار القيد المرجعي.');
+    }
+    final filters = <String, String>{
+      'account': cleanAccount,
+      if (cleanParty.isNotEmpty) 'party': cleanParty,
+    };
+    final uri = Uri.parse(_baseUrl + '/api/method/frappe.desk.search.search_link')
+        .replace(queryParameters: {
+      'doctype': 'Journal Entry',
+      'txt': search.trim(),
+      'query': 'erpnext.accounts.doctype.journal_entry.journal_entry.get_against_jv',
+      'filters': jsonEncode(filters),
+      'page_length': FrappeApi.pageSize.toString(),
+      'searchfield': 'name',
+      'start': start.toString(),
+    });
+    final response = await _sendUri('GET', uri);
+    final data = _decode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(data, 'تعذر تحميل القيود المرجعية من ERPNext.'));
+    }
+    final message = data['message'];
+    if (message is! List) {
+      throw const FormatException('استجابة القيود المرجعية غير متوقعة.');
+    }
+    return message.map((raw) {
+      if (raw is core.Map) {
+        final value = raw['value'] ?? raw['name'];
+        if (value == null) return null;
+        return <String, dynamic>{
+          'name': value.toString(),
+          'description': raw['description']?.toString() ?? raw['label']?.toString() ?? '',
+        };
+      }
+      if (raw is List && raw.isNotEmpty) {
+        return <String, dynamic>{
+          'name': raw.first.toString(),
+          'description': raw.length > 1 ? raw[1]?.toString() ?? '' : '',
+        };
+      }
+      return null;
+    }).whereType<core.Map<String, dynamic>>().toList(growable: false);
+  }
+
   Future<core.Map<String, dynamic>> saveJournalEntryDraft({
     String? name,
     required String company,
