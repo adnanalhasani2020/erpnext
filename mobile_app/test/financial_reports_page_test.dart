@@ -242,7 +242,7 @@ void main() {
   });
 
 
-  testWidgets('bank reconciliation report selects only active company Bank accounts', (tester) async {
+  testWidgets('bank reconciliation report selects only active company Bank or Cash accounts', (tester) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     var reportAccount = '';
     var reportName = '';
@@ -305,7 +305,7 @@ void main() {
       await tester.pump();
       expect(find.text('Main Bank'), findsOneWidget);
       expect(find.text('Office Expense'), findsNothing);
-      expect(find.text('Cash Box'), findsNothing);
+      expect(find.text('Cash Box'), findsOneWidget);
       expect(find.text('Bank Group'), findsNothing);
       expect(find.text('Old Bank'), findsNothing);
       await tester.tap(find.text('Main Bank'));
