@@ -302,10 +302,51 @@ mixin AccountingApiMixin on _FrappeApiCore {
       return core.Map<String, dynamic>.from(doc);
     }
 
-  Future<core.Map<String, dynamic>> saveJournalEntryDraft({String? name, required String company, required String postingDate, required String remark, required List<core.Map<String, dynamic>> accounts}) async {
+  Future<core.Map<String, dynamic>> saveJournalEntryDraft({
+    String? name,
+    required String company,
+    required String postingDate,
+    required String remark,
+    required List<core.Map<String, dynamic>> accounts,
+    String voucherType = 'Journal Entry',
+    String chequeNo = '',
+    String chequeDate = '',
+    String billNo = '',
+    String billDate = '',
+    String dueDate = '',
+    String isOpening = 'No',
+    String modeOfPayment = '',
+    String payToReceivedFrom = '',
+  }) async {
       final normalizedCompany = company.trim();
       final date = DateTime.tryParse(postingDate.trim());
       if (normalizedCompany.isEmpty || date == null || date.toIso8601String().substring(0, 10) != postingDate.trim()) throw const FormatException('الشركة وتاريخ القيد بصيغة YYYY-MM-DD حقول مطلوبة.');
+      String? checkedDate(String raw, String label) {
+        final value = raw.trim();
+        if (value.isEmpty) return null;
+        final parsed = DateTime.tryParse(value);
+        if (parsed == null || parsed.toIso8601String().substring(0, 10) != value) {
+          throw FormatException('$label يجب أن يكون تاريخاً صحيحاً بصيغة YYYY-MM-DD.');
+        }
+        return value;
+      }
+      final cleanVoucherType = voucherType.trim();
+      final cleanChequeNo = chequeNo.trim();
+      final cleanChequeDate = checkedDate(chequeDate, 'تاريخ الشيك') ?? '';
+      final cleanBillNo = billNo.trim();
+      final cleanBillDate = checkedDate(billDate, 'تاريخ الفاتورة');
+      final cleanDueDate = checkedDate(dueDate, 'تاريخ الاستحقاق');
+      final cleanOpening = isOpening.trim();
+      final cleanModeOfPayment = modeOfPayment.trim();
+      final cleanPayToReceivedFrom = payToReceivedFrom.trim();
+      if (cleanVoucherType.isEmpty) throw const FormatException('حدد نوع القيد.');
+      if (cleanOpening != 'No' && cleanOpening != 'Yes') {
+        throw const FormatException('قيمة القيد الافتتاحي غير صالحة.');
+      }
+      if (cleanVoucherType == 'Bank Entry' &&
+          (cleanChequeNo.isEmpty || cleanChequeDate.isEmpty)) {
+        throw const FormatException('قيد البنك يتطلب رقم الشيك وتاريخه.');
+      }
       if (accounts.length < 2) throw const FormatException('القيد يتطلب حسابين على الأقل.');
       final companyResponse = await _send('GET', '/api/resource/Company/' + Uri.encodeComponent(normalizedCompany));
       final companyData = _decode(companyResponse.body);
@@ -313,6 +354,18 @@ mixin AccountingApiMixin on _FrappeApiCore {
       if (companyResponse.statusCode < 200 || companyResponse.statusCode >= 300 || companyDoc is! core.Map<String, dynamic>) throw Exception(_message(companyData, 'تعذر التحقق من الشركة.'));
       final currency = companyDoc['default_currency']?.toString() ?? '';
       if (currency.isEmpty) throw const FormatException('عملة الشركة غير محددة في ERPNext.');
+      if (cleanModeOfPayment.isNotEmpty) {
+        final modeResponse = await _send(
+          'GET',
+          '/api/resource/Mode%20of%20Payment/' + Uri.encodeComponent(cleanModeOfPayment),
+        );
+        final modeData = _decode(modeResponse.body);
+        final modeDoc = modeData['data'];
+        if (modeResponse.statusCode < 200 || modeResponse.statusCode >= 300 ||
+            modeDoc is! core.Map<String, dynamic> || modeDoc['name'] != cleanModeOfPayment) {
+          throw FormatException('طريقة الدفع $cleanModeOfPayment غير موجودة أو لا تتوفر صلاحية قراءتها.');
+        }
+      }
       final clean = <core.Map<String, dynamic>>[];
       var debitTotal = 0.0, creditTotal = 0.0;
       var hasForeignCurrency = false;
@@ -485,7 +538,23 @@ mixin AccountingApiMixin on _FrappeApiCore {
       }
       if (debitTotal <= 0 || (debitTotal - creditTotal).abs() > 0.005) throw FormatException('القيد غير متوازن. المدين ' + debitTotal.toStringAsFixed(2) + ' والدائن ' + creditTotal.toStringAsFixed(2) + '.');
       final id = name?.trim() ?? '';
-      final payload = <String, dynamic>{'doctype': 'Journal Entry', 'voucher_type': 'Journal Entry', 'company': normalizedCompany, 'posting_date': postingDate.trim(), 'user_remark': remark.trim(), 'multi_currency': hasForeignCurrency ? 1 : 0, 'accounts': clean};
+      final payload = <String, dynamic>{
+        'doctype': 'Journal Entry',
+        'voucher_type': cleanVoucherType,
+        'company': normalizedCompany,
+        'posting_date': postingDate.trim(),
+        'user_remark': remark.trim(),
+        'is_opening': cleanOpening,
+        'multi_currency': hasForeignCurrency ? 1 : 0,
+        if (cleanChequeNo.isNotEmpty) 'cheque_no': cleanChequeNo,
+        if (cleanChequeDate.isNotEmpty) 'cheque_date': cleanChequeDate,
+        if (cleanBillNo.isNotEmpty) 'bill_no': cleanBillNo,
+        if (cleanBillDate != null) 'bill_date': cleanBillDate,
+        if (cleanDueDate != null) 'due_date': cleanDueDate,
+        if (cleanModeOfPayment.isNotEmpty) 'mode_of_payment': cleanModeOfPayment,
+        if (cleanPayToReceivedFrom.isNotEmpty) 'pay_to_recd_from': cleanPayToReceivedFrom,
+        'accounts': clean,
+      };
       if (id.isEmpty) {
         final response = await _sendJson('POST', '/api/resource/Journal%20Entry', payload);
         final data = _decode(response.body);
