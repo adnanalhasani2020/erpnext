@@ -278,6 +278,12 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
     final rootType = row?['root_type']?.toString() ?? '';
     var isGroup = row?['is_group'] == 1 || row?['is_group'] == true;
     var saving = false;
+    final accountTypeOptions = <String>{
+      for (final account in rows)
+        if (account['account_type']?.toString().trim().isNotEmpty == true)
+          account['account_type'].toString().trim(),
+      if (accountType.text.trim().isNotEmpty) accountType.text.trim(),
+    }.toList()..sort();
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -340,13 +346,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
                 decoration: const InputDecoration(labelText: 'نوع الحساب (اختياري)'),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('بدون نوع حساب')),
-                  ...{
-                    for (final account in rows)
-                      if (account['account_type']?.toString().trim().isNotEmpty == true)
-                        account['account_type'].toString().trim(),
-                    if (accountType.text.trim().isNotEmpty) accountType.text.trim(),
-                  }.toList()..sort()
-                    .map((value) => DropdownMenuItem(value: value, child: Text(value))),
+                  ...accountTypeOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))),
                 ],
                 onChanged: saving ? null : (value) => refresh(() => accountType.text = value ?? ''),
               ),
