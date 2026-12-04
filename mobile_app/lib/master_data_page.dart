@@ -51,13 +51,13 @@ class _MasterDataPageState extends State<MasterDataPage> {
   }
 
   String subtitleOf(core.Map<String, dynamic> row) {
-    if (type == 'Item') return [row['name'], row['item_group'], row['stock_uom'], (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
-    if (type == 'Customer') return [row['name'], row['customer_group'], row['territory'], row['customer_type'], (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+    if (type == 'Item') return [row['name'], row['item_group'], row['stock_uom'], row['brand'], (row['is_stock_item'] == 1 || row['is_stock_item'] == true) ? 'صنف مخزني' : 'غير مخزني', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+    if (type == 'Customer') return [row['name'], row['customer_group'], row['territory'], row['customer_type'], row['mobile_no'], row['default_currency'], row['default_price_list'], (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
     if (type == 'Customer Group') return [row['name'], row['parent_customer_group'], (row['is_group'] == 1 || row['is_group'] == true) ? 'مجموعة رئيسية' : 'مجموعة فرعية', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
     if (type == 'Territory') return [row['name'], row['parent_territory'], (row['is_group'] == 1 || row['is_group'] == true) ? 'منطقة رئيسية' : 'منطقة فرعية', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
     if (type == 'Sales Person') return [row['name'], row['parent_sales_person'], row['employee'], 'العمولة الأساسية: ${row['commission_rate'] ?? 0}%', (row['is_group'] == 1 || row['is_group'] == true) ? 'مجموعة' : '', (row['enabled'] == 1 || row['enabled'] == true) ? 'نشط' : 'معطل'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
-    if (type == 'Supplier') return [row['name'], row['supplier_group'], row['supplier_type'], (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
-    if (type == 'Warehouse') return [row['name'], row['company'], (row['is_group'] == 1 || row['is_group'] == true) ? 'مجموعة' : 'مستودع فعلي', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+    if (type == 'Supplier') return [row['name'], row['supplier_group'], row['supplier_type'], row['country'], row['mobile_no'], (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+    if (type == 'Warehouse') return [row['name'], row['company'], row['parent_warehouse'], (row['is_group'] == 1 || row['is_group'] == true) ? 'مجموعة' : 'مستودع فعلي', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
     if (type == 'Item Group') return [row['name'], row['parent_item_group'], (row['is_group'] == 1 || row['is_group'] == true) ? 'مجموعة' : 'تصنيف', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
     if (type == 'Supplier Group') return [row['name'], row['parent_supplier_group'], (row['is_group'] == 1 || row['is_group'] == true) ? 'مجموعة' : 'تصنيف', (row['disabled'] == 1 || row['disabled'] == true) ? 'معطل' : 'نشط'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
     if (type == 'UOM') return [row['name'], (row['must_be_whole_number'] == 1 || row['must_be_whole_number'] == true) ? 'أعداد صحيحة فقط' : 'يسمح بالكسور', (row['enabled'] == 1 || row['enabled'] == true) ? 'نشط' : 'معطل'].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
@@ -74,7 +74,7 @@ class _MasterDataPageState extends State<MasterDataPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('إدارة البيانات الأساسية'), actions: [
+    appBar: AppBar(title: const Text('الأدلة والبيانات الأساسية'), actions: [
       IconButton(onPressed: loading || moreLoading ? null : () => load(), icon: const Icon(Icons.refresh)),
     ]),
     floatingActionButton: FloatingActionButton.extended(onPressed: loading || moreLoading ? null : () => edit(), icon: const Icon(Icons.add), label: const Text('إضافة')),
@@ -90,6 +90,34 @@ class _MasterDataPageState extends State<MasterDataPage> {
         decoration: InputDecoration(labelText: 'بحث في ${types[type]!}', prefixIcon: const Icon(Icons.search),
           suffixIcon: IconButton(onPressed: loading || moreLoading ? null : () => load(), icon: const Icon(Icons.arrow_forward))),
       )),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: Card(
+          elevation: 0,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                child: Icon(
+                  type == 'Item' ? Icons.inventory_2_outlined
+                    : type == 'Customer' ? Icons.people_alt_outlined
+                    : type == 'Supplier' ? Icons.local_shipping_outlined
+                    : type == 'Warehouse' ? Icons.warehouse_outlined
+                    : Icons.account_tree_outlined,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(types[type]!, style: Theme.of(context).textTheme.titleSmall),
+                Text('السجلات المحمّلة في هذه الصفحة', style: Theme.of(context).textTheme.bodySmall),
+              ])),
+              Text('${rows.length}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            ]),
+          ),
+        ),
+      ),
       if (loading) const LinearProgressIndicator(),
       if (error != null) ListTile(leading: const Icon(Icons.error_outline), title: const Text('تعذر التحميل'), subtitle: Text(error!),
         trailing: IconButton(onPressed: loading ? null : () => load(), icon: const Icon(Icons.refresh))),
@@ -97,7 +125,9 @@ class _MasterDataPageState extends State<MasterDataPage> {
         ? const Center(child: Text('لا توجد سجلات ظاهرة أو لا تتوفر صلاحية القراءة.'))
         : ListView.builder(padding: const EdgeInsets.only(bottom: 96), itemCount: rows.length,
           itemBuilder: (context, i) => Card(child: ListTile(
-            leading: Icon(
+            leading: CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              child: Icon(
               type == 'Item' ? Icons.inventory_2_outlined
                   : type == 'Customer' ? Icons.person_outline
                   : type == 'Supplier' ? Icons.local_shipping_outlined
@@ -106,8 +136,9 @@ class _MasterDataPageState extends State<MasterDataPage> {
                   : type == 'UOM' ? Icons.straighten_outlined
                   : type == 'Price List' ? Icons.price_change_outlined
                   : Icons.warehouse_outlined,
+              ),
             ),
-            title: Text(titleOf(rows[i])), subtitle: Text(subtitleOf(rows[i])),
+            title: Text(titleOf(rows[i]), maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(subtitleOf(rows[i])),
             trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString())),
             onTap: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString()),
           )),
