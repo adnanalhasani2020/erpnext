@@ -90,7 +90,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           .where((field) => field['fieldname'] == 'voucher_type')
           .map((field) => field['options']?.toString() ?? '')
           .firstWhere((value) => value.isNotEmpty, orElse: () => '');
-      final options = raw.split('\\n')
+      final options = raw.split('\n')
           .map((value) => value.trim())
           .where((value) => value.isNotEmpty)
           .toSet()
