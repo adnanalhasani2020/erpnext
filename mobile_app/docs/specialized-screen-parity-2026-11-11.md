@@ -308,3 +308,11 @@ The metadata-driven native DocType editor now treats Link and Dynamic Link input
 
 
 Stock-tracking references are also selection-only where stock already exists: Sales Invoice and Delivery Note serial/batch fields are read-only and use the existing available-serial/batch picker; Material Issue and Material Transfer now use that same picker against the source warehouse. Purchase Receipt and purchase-side serial/batch entry remain editable because those are new identifiers being received, not existing stock references.
+
+## Directory and reference-field audit follow-up — 2026-12-04
+
+The dedicated Attendance draft editor previously allowed the Leave Type Link field to be typed as arbitrary text, unlike Attendance creation and Leave Application forms. It now opens the same permission-checked, searchable ERPNext Leave Type picker and only submits the selected document name. This closes that identified free-text reference gap without changing any ERPNext DocType, field, schema, or business rule.
+
+The directory surfaces remain separate native destinations: Chart of Accounts, Item Catalog, and the master-data directories (Items, Customers, Suppliers, Warehouses, Item Groups, Customer Groups, Territories, Sales Persons, UOMs, Supplier Groups and Price Lists). Reference-only doctypes such as Currency, Country, Brand, Manufacturer, BOM, Quality Inspection Template, Department, Designation, Leave Type, Cost Center, Project, Account, Company, Sales Partner and Campaign are exposed as searchable server-backed pickers where used; they are not exposed as writable master-data forms by this change.
+
+This remains a source-level parity pass. A complete claim of one-to-one parity still requires checking every installed-site custom field, role permission, DocType action and live report result against the user's ERPNext Web instance. Fields that represent new values (names, descriptions, dates, quantities, prices, notes, and newly received serial/batch identifiers) remain editable; existing database references must be selected from ERPNext records. Existing-stock serial/batch values remain selection-only.
