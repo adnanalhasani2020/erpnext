@@ -86,7 +86,7 @@ void main() {
         'Account' => {'name': 'Expense - A', 'account_name': 'Expense', 'company': 'Company A', 'is_group': 0},
         'Company' => {'name': 'Company A', 'abbr': 'CA', 'default_currency': 'YER'},
         'Sales Partner' => {'name': 'SP-1', 'partner_name': 'Partner One'},
-        'Campaign' => {'name': 'CAMP-1', 'campaign_name': 'Winter Campaign', 'status': 'Active'},
+        'Campaign' => {'name': 'CAMP-1', 'campaign_name': 'Winter Campaign'},
         _ => <String, dynamic>{'name': 'unexpected'},
       };
       request.response.write(jsonEncode({'data': [sample]}));
