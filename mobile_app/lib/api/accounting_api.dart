@@ -631,6 +631,14 @@ mixin AccountingApiMixin on _FrappeApiCore {
             if (referenceDoc[ledgerField] != account || outstanding <= 0) {
               throw FormatException('الفاتورة المرجعية $referenceName لا تخص الحساب المحدد أو لا يوجد لها رصيد مستحق.');
             }
+            if (costCenter.isNotEmpty &&
+                (referenceDoc['cost_center']?.toString().trim() ?? '') != costCenter) {
+              throw FormatException('مركز التكلفة في الفاتورة المرجعية $referenceName لا يطابق السطر.');
+            }
+            if (project.isNotEmpty &&
+                (referenceDoc['project']?.toString().trim() ?? '') != project) {
+              throw FormatException('المشروع في الفاتورة المرجعية $referenceName لا يطابق السطر.');
+            }
           }
           if (referenceType == 'Sales Order' || referenceType == 'Purchase Order') {
             final billed = double.tryParse(referenceDoc['per_billed']?.toString() ?? '') ?? 0;
