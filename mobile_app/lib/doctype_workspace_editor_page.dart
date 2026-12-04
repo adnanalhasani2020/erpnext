@@ -974,6 +974,14 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                                   linkFilters.add(['disabled', '=', 0]);
                                 }
                                 linkFilters.add(['is_group', '=', 1]);
+                                if (widget.definition.doctype == 'Account' &&
+                                    key == 'parent_account') {
+                                  final left = source?['lft'];
+                                  final right = source?['rgt'];
+                                  if (left is num && right is num) {
+                                    linkFilters.add(['lft', 'not between', [left, right]]);
+                                  }
+                                }
                               } else if (companyValue.isNotEmpty &&
                                   {
                                     'Account',
