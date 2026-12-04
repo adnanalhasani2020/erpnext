@@ -776,6 +776,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
                     accountCurrency: row['account_currency']?.toString() ?? '',
                     disabled: !currentlyDisabled,
                   );
+                  _invalidateAccountBalances();
                   await load();
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
