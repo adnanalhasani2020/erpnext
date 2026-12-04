@@ -252,3 +252,6 @@ The report runner also validates required MultiSelectList selections and retains
 
 
 Native report filter dependency callbacks for the common commercial reports are mirrored explicitly rather than executed: changing the Sales/Purchase Analytics tree type clears the previous entity and changes its label/target; Sales Order Analysis clears selected orders when its date range changes and keeps its two grouping toggles mutually exclusive; Stock Ledger updates its serial/batch bundle flag from the batch filter; General Ledger clears party details when party type changes and switches voucher categorization when a voucher number is entered; Accounts Receivable clears the party selection when party type changes and only shows Customer Group for Customer.
+
+
+When both the Report document and report script declare filters, the native loader merges them by fieldname, keeps the script's display order, and lets the Report document's explicit metadata override duplicate fields. This avoids dropping either side of mixed custom/standard report definitions.
