@@ -17,10 +17,10 @@ void main() {
     final payload = buildSerialBatchFields(
       item: item,
       quantity: 201,
-      serialNumbers: serials.join('\\n'),
+      serialNumbers: serials.join('\n'),
       batchNumber: '',
     );
-    expect((payload['serial_no'] as String).split('\\n'), hasLength(201));
+    expect((payload['serial_no'] as String).split('\n'), hasLength(201));
   });
   test('batch items require one batch identifier per line', () {
     const item = ErpItem(code: 'BAT-1', name: 'Batch item', isStockItem: true, hasBatchNo: true);
