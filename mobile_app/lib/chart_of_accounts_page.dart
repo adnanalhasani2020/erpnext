@@ -71,6 +71,204 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
     }
   }
 
+  Future<core.Map<String, dynamic>?> _chooseAccountParent({String? current}) async {
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<core.Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchAccountingAccounts(
+              company: company!,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((account) =>
+                (account['is_group'] == 1 || account['is_group'] == true) &&
+                account['disabled'] != 1 && account['disabled'] != true &&
+                account['name']?.toString() != current
+              ).toList(growable: false);
+              if (more) {
+                final known = results.map((account) => account['name']).toSet();
+                results.addAll(eligible.where((account) => !known.contains(account['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == 200;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار الحساب الأب التجميعي', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: InputDecoration(
+                    labelText: 'ابحث باسم الحساب أو رقمه',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      onPressed: loading ? null : () { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                      icon: const Icon(Icons.search),
+                    ),
+                  ),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل الحسابات'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد حسابات تجميعية مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final account = results[index];
+                          final id = account['name']?.toString() ?? '';
+                          return ListTile(
+                            leading: const Icon(Icons.account_tree_outlined),
+                            title: Text(account['account_name']?.toString() ?? id),
+                            subtitle: Text([id, account['root_type'], account['account_currency']].where((v) => v != null && v.toString().isNotEmpty).join(' • ')),
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, account),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل حسابات إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
+  Future<String?> _chooseAccountCurrency({String? current}) async {
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchMasterDataRows(
+              doctype: 'Currency',
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((currency) =>
+                currency['enabled'] != 0 && currency['enabled'] != false
+              ).toList(growable: false);
+              if (more) {
+                final known = results.map((currency) => currency['name']).toSet();
+                results.addAll(eligible.where((currency) => !known.contains(currency['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == FrappeApi.pageSize;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار عملة الحساب', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: const InputDecoration(labelText: 'ابحث برمز العملة أو اسمها', prefixIcon: Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل العملات'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد عملات مفعّلة مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final currency = results[index];
+                          final id = currency['name']?.toString() ?? '';
+                          return ListTile(
+                            leading: const Icon(Icons.currency_exchange),
+                            title: Text(currency['currency_name']?.toString() ?? id),
+                            subtitle: Text(id),
+                            trailing: id == current ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل عملات إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<void> showAccountEditor({core.Map<String, dynamic>? row}) async {
     final isEdit = row != null;
     final name = TextEditingController(text: row?['account_name']?.toString() ?? '');
@@ -89,7 +287,27 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(controller: name, decoration: const InputDecoration(labelText: 'اسم الحساب *')),
-              TextField(controller: parent, enabled: !isEdit, decoration: const InputDecoration(labelText: 'الحساب الأب التجميعي *')),
+              TextFormField(
+                controller: parent,
+                readOnly: true,
+                enabled: !isEdit && !saving,
+                onTap: isEdit || saving ? null : () async {
+                  final selected = await _chooseAccountParent(current: row?['name']?.toString());
+                  if (selected != null) {
+                    refresh(() {
+                      parent.text = selected['name']?.toString() ?? '';
+                      final inheritedCurrency = selected['account_currency']?.toString() ?? '';
+                      if (inheritedCurrency.isNotEmpty) currency.text = inheritedCurrency;
+                    });
+                  }
+                },
+                decoration: const InputDecoration(
+                  labelText: 'الحساب الأب التجميعي *',
+                  hintText: 'ابحث واختر من حسابات الشركة',
+                  suffixIcon: Icon(Icons.search),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty ? 'اختر الحساب الأب من دليل الحسابات' : null,
+              ),
               if (isEdit)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -101,8 +319,37 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Text('سيُورث التصنيف الرئيسي ونوع التقرير تلقائياً من الحساب الأب في ERPNext.'),
                 ),
-              TextField(controller: currency, enabled: !isEdit, decoration: const InputDecoration(labelText: 'عملة الحساب *')),
-              TextField(controller: accountType, decoration: const InputDecoration(labelText: 'نوع الحساب (اختياري)')),
+              TextFormField(
+                controller: currency,
+                readOnly: true,
+                enabled: !isEdit && !saving,
+                onTap: isEdit || saving ? null : () async {
+                  final selected = await _chooseAccountCurrency(current: currency.text);
+                  if (selected != null) refresh(() => currency.text = selected);
+                },
+                decoration: const InputDecoration(
+                  labelText: 'عملة الحساب *',
+                  hintText: 'اختر العملة من ERPNext',
+                  suffixIcon: Icon(Icons.search),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty ? 'اختر عملة الحساب' : null,
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: accountType.text.isEmpty ? '' : accountType.text,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'نوع الحساب (اختياري)'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('بدون نوع حساب')),
+                  ...{
+                    for (final account in rows)
+                      if (account['account_type']?.toString().trim().isNotEmpty == true)
+                        account['account_type'].toString().trim(),
+                    if (accountType.text.trim().isNotEmpty) accountType.text.trim(),
+                  }.toList()..sort()
+                    .map((value) => DropdownMenuItem(value: value, child: Text(value))),
+                ],
+                onChanged: saving ? null : (value) => refresh(() => accountType.text = value ?? ''),
+              ),
               if (!isEdit) CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: isGroup,
