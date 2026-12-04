@@ -954,22 +954,6 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                                 source?['company']?.toString() ??
                                 ''
                               ).trim();
-                              if (companyValue.isNotEmpty &&
-                                  {
-                                    'Bank Account',
-                                    'Cost Center',
-                                    'Warehouse',
-                                    'Project',
-                                    'Employee',
-                                    'Sales Taxes and Charges Template',
-                                    'Purchase Taxes and Charges Template',
-                                  }.contains(target)) {
-                                linkFilters.add(['company', '=', companyValue]);
-                              }
-                              if (target == 'Account' && companyValue.isNotEmpty &&
-                                  !(widget.definition.doctype == 'Account' && key == 'parent_account')) {
-                                linkFilters.add(['company', '=', companyValue]);
-                              }
                               final parentGroupField = switch ('${widget.definition.doctype}::$key') {
                                 'Account::parent_account' => true,
                                 'Warehouse::parent_warehouse' => true,
@@ -986,10 +970,22 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                                     {'Account', 'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
                                   linkFilters.add(['company', '=', companyValue]);
                                 }
-                                if ({'Account', 'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
+                                if ({'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
                                   linkFilters.add(['disabled', '=', 0]);
                                 }
                                 linkFilters.add(['is_group', '=', 1]);
+                              } else if (companyValue.isNotEmpty &&
+                                  {
+                                    'Account',
+                                    'Bank Account',
+                                    'Cost Center',
+                                    'Warehouse',
+                                    'Project',
+                                    'Employee',
+                                    'Sales Taxes and Charges Template',
+                                    'Purchase Taxes and Charges Template',
+                                  }.contains(target)) {
+                                linkFilters.add(['company', '=', companyValue]);
                               }
                               final selected = await _pickLinkValue(target, filters: linkFilters);
                               if (selected != null) { controller.text = selected; refresh(() {}); }
