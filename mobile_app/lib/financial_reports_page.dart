@@ -160,7 +160,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
     final selectedCompany = _company?.trim() ?? '';
     if (selectedCompany.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك أو الصندوق.')),
+        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك.')),
       );
       return null;
     }
@@ -634,8 +634,8 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                 }
               },
               decoration: InputDecoration(
-                labelText: 'حساب البنك/الصندوق',
-                hintText: 'ابحث واختر حساباً نشطاً من الشركة',
+                labelText: 'حساب البنك',
+                hintText: 'ابحث واختر حساب Bank نشطاً من الشركة',
                 prefixIcon: const Icon(Icons.account_balance_outlined),
                 suffixIcon: IconButton(
                   tooltip: 'اختيار الحساب',
