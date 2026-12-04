@@ -862,6 +862,25 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
         subtitle: Text(error!),
         trailing: IconButton(onPressed: loading ? null : () => load(), icon: const Icon(Icons.refresh)),
       ),
+      if (_balanceError != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.info_outline),
+              title: const Text('تعذر تحميل أرصدة الحسابات'),
+              subtitle: Text(_balanceError!),
+              trailing: IconButton(
+                tooltip: 'إعادة تحميل الأرصدة',
+                onPressed: loading || _loadingBalances || company == null
+                    ? null : () => _loadAccountBalances(company!),
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
+          ),
+        ),
       Expanded(child: rows.isEmpty && !loading
         ? Center(child: Text(company == null ? 'لا توجد شركة متاحة للمستخدم.' : 'لا توجد حسابات ظاهرة أو لا تتوفر صلاحية القراءة.'))
         : ListView.separated(
@@ -877,11 +896,25 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
               child: ListTile(
                 leading: Icon(isGroup ? Icons.account_tree_outlined : Icons.account_balance_wallet_outlined),
                 title: Text(row['account_name']?.toString() ?? row['name']?.toString() ?? ''),
-                subtitle: Text([
-                  row['name']?.toString() ?? '',
-                  row['account_type']?.toString() ?? row['root_type']?.toString() ?? '',
-                  row['parent_account']?.toString() ?? '',
-                ].where((v) => v.isNotEmpty).join(' • ')),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text([
+                      row['name']?.toString() ?? '',
+                      row['account_type']?.toString() ?? row['root_type']?.toString() ?? '',
+                      row['parent_account']?.toString() ?? '',
+                    ].where((v) => v.isNotEmpty).join(' • ')),
+                    if (_balanceLabel(row) case final balance?)
+                      Text(
+                        'الرصيد: $balance',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.secondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                  ],
+                ),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(row['account_currency']?.toString() ?? ''),
