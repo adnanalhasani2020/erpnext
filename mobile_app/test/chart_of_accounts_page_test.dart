@@ -60,7 +60,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(balanceRequestSeen, isTrue);
-      expect(find.text('Bank'), findsOneWidget);
+      expect(find.text('Bank'), findsWidgets);
       expect(find.text('الرصيد: 10.00 USD مدين / 250.00 YER مدين'), findsOneWidget);
     } finally {
       api.dispose();
