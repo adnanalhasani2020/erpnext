@@ -2,6 +2,8 @@ import 'dart:core';
 import 'dart:core' as core;
 import 'package:flutter/material.dart';
 import 'api/frappe_api.dart';
+import 'doctype_workspace_editor_page.dart';
+import 'doctype_workspace_model.dart';
 import 'models/erp_models.dart';
 
 class MasterDataPage extends StatefulWidget {
@@ -72,6 +74,27 @@ class _MasterDataPageState extends State<MasterDataPage> {
     if (saved == true && mounted) load();
   }
 
+  Future<void> openFullDocument(String name) async {
+    final selectedType = type;
+    final label = types[selectedType] ?? selectedType;
+    final icon = switch (selectedType) {
+      'Item' => Icons.inventory_2_outlined,
+      'Customer' => Icons.people_alt_outlined,
+      'Supplier' => Icons.local_shipping_outlined,
+      'Warehouse' => Icons.warehouse_outlined,
+      'UOM' => Icons.straighten_outlined,
+      _ => Icons.account_tree_outlined,
+    };
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ErpDocTypeWorkspacePage(
+        api: widget.api,
+        definition: ErpDocTypeDefinition('الأدلة', label, selectedType, icon),
+        initialDocumentName: name,
+      ),
+    ));
+    if (mounted) load();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('الأدلة والبيانات الأساسية'), actions: [
@@ -139,7 +162,21 @@ class _MasterDataPageState extends State<MasterDataPage> {
               ),
             ),
             title: Text(titleOf(rows[i]), maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(subtitleOf(rows[i])),
-            trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString())),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'فتح النموذج الكامل وحقول ERPNext',
+                icon: const Icon(Icons.open_in_new),
+                onPressed: loading || moreLoading ? null : () {
+                  final name = rows[i]['name']?.toString() ?? '';
+                  if (name.isNotEmpty) openFullDocument(name);
+                },
+              ),
+              IconButton(
+                tooltip: 'تعديل سريع',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString()),
+              ),
+            ]),
             onTap: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString()),
           )),
         ),
