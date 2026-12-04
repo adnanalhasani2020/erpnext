@@ -72,4 +72,31 @@ void main() {
       await server.close(force: true);
     }
   });
+  test('Account name and number changes use ERPNext native account update method', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      expect(request.method, 'POST');
+      expect(request.uri.path, '/api/method/erpnext.accounts.doctype.account.account.update_account_number');
+      final body = jsonDecode(await request.transform(utf8.decoder).join()) as Map<String, dynamic>;
+      expect(body['name'], 'Cash - COMP-1');
+      expect(body['account_name'], 'Cash and Bank');
+      expect(body['account_number'], '1001');
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({'message': '1001 - Cash and Bank - COMP-1'}));
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      final updated = await api.updateAccountingAccountNameAndNumber(
+        name: 'Cash - COMP-1',
+        accountName: 'Cash and Bank',
+        accountNumber: '1001',
+      );
+      expect(updated, '1001 - Cash and Bank - COMP-1');
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
 }
