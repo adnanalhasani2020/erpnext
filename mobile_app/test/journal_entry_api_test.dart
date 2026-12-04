@@ -54,6 +54,11 @@ void main() {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Company', 'name': 'Company A', 'default_currency': 'USD',
         }}));
+      } else if (segments.contains('Bank Account')) {
+        request.response.write(jsonEncode({'data': {
+          'doctype': 'Bank Account', 'name': 'BA-001', 'company': 'Company A',
+          'is_company_account': 1, 'disabled': 0,
+        }}));
       } else if (segments.contains('Customer')) {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Customer', 'name': 'CUST-001',
@@ -97,6 +102,8 @@ void main() {
             'account': 'Foreign Bank - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5,
             'party_type': 'Customer', 'party': 'CUST-001',
             'reference_type': 'Sales Invoice', 'reference_name': 'SINV-001',
+            'bank_account': 'BA-001', 'reference_due_date': '2026-12-15',
+            'is_advance': 'Yes', 'user_remark': 'Line note',
           },
           {'account': 'Local Income - AC', 'debit': 0, 'credit': 25, 'exchange_rate': 1},
         ],
@@ -112,6 +119,10 @@ void main() {
       expect(rows[0]['party'], 'CUST-001');
       expect(rows[0]['reference_type'], 'Sales Invoice');
       expect(rows[0]['reference_name'], 'SINV-001');
+      expect(rows[0]['bank_account'], 'BA-001');
+      expect(rows[0]['reference_due_date'], '2026-12-15');
+      expect(rows[0]['is_advance'], 'Yes');
+      expect(rows[0]['user_remark'], 'Line note');
       expect(rows[1]['account_currency'], 'USD');
       expect(rows[1]['credit'], 25);
     } finally {
