@@ -227,7 +227,7 @@ void main() {
       expect(find.textContaining('75.0%'), findsOneWidget);
       expect(find.text('INV-001'), findsOneWidget);
       expect(find.text('INV-002'), findsOneWidget);
-      await tester.enterText(find.widgetWithText(TextField, 'بحث داخل نتائج التقرير'), 'INV-002');
+      await tester.enterText(find.byWidgetPredicate((widget) => widget is TextField && widget.decoration?.labelText == 'بحث داخل نتائج التقرير'), 'INV-002');
       await tester.pump();
       expect(find.text('INV-002'), findsOneWidget);
       expect(find.text('INV-001'), findsNothing);
