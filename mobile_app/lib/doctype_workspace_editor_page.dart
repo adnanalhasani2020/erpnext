@@ -8,11 +8,19 @@ import 'doctype_workspace_model.dart';
 import 'workspace_native_destination_page.dart';
 
 class ErpDocTypeWorkspacePage extends StatefulWidget {
-  const ErpDocTypeWorkspacePage({super.key, required this.api, required this.definition, this.initialDocumentName, this.initialCreate = false});
+  const ErpDocTypeWorkspacePage({
+    super.key,
+    required this.api,
+    required this.definition,
+    this.initialDocumentName,
+    this.initialCreate = false,
+    this.closeOnSave = false,
+  });
   final FrappeApi api;
   final ErpDocTypeDefinition definition;
   final String? initialDocumentName;
   final bool initialCreate;
+  final bool closeOnSave;
   @override
   State<ErpDocTypeWorkspacePage> createState() => _ErpDocTypeWorkspacePageState();
 }
@@ -1055,7 +1063,11 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
       )),
     );
     for (final c in controllers.values) { c.dispose(); }
-    if (saved == true && mounted) { _generation++; await _load(); }
+    if (saved == true && mounted) {
+      _generation++;
+      await _load();
+      if (widget.closeOnSave && mounted) Navigator.of(context).pop(true);
+    }
   }
 
 
