@@ -75,6 +75,9 @@ void main() {
         'Designation' => {'name': 'Accountant', 'designation_name': 'Accountant'},
         'Leave Type' => {'name': 'Annual Leave', 'is_lwp': 0},
         'Account' => {'name': 'Expense - A', 'account_name': 'Expense', 'company': 'Company A', 'is_group': 0},
+        'Company' => {'name': 'Company A', 'abbr': 'CA', 'default_currency': 'YER'},
+        'Sales Partner' => {'name': 'SP-1', 'partner_name': 'Partner One'},
+        'Campaign' => {'name': 'CAMP-1', 'campaign_name': 'Winter Campaign', 'status': 'Active'},
         _ => <String, dynamic>{'name': 'unexpected'},
       };
       request.response.write(jsonEncode({'data': [sample]}));
@@ -85,6 +88,8 @@ void main() {
       for (final doctype in [
         'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
         'Cost Center', 'Project', 'Department', 'Designation', 'Leave Type', 'Account',
+        'Company', 'Sales Partner', 'Campaign',
+        'Company', 'Sales Partner', 'Campaign',
       ]) {
         final rows = await api.fetchMasterDataRows(doctype: doctype, search: 'test');
         expect(rows, hasLength(1), reason: doctype);
