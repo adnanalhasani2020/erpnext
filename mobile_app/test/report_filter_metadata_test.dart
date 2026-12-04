@@ -1,0 +1,78 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:erpnext_mobile/api/frappe_api.dart';
+
+void main() {
+  test('extracts safe static filters from standard ERPNext Script Report JS', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({
+        'message': {
+          'filters': [],
+          'script': r'''
+            frappe.query_reports["Sales Register"] = {
+              filters: [
+                {
+                  fieldname: "from_date",
+                  label: __("From Date"),
+                  fieldtype: "Date",
+                  reqd: 1,
+                  default: frappe.datetime.add_months(frappe.datetime.get_today(), -1),
+                },
+                {
+                  fieldname: "cost_center",
+                  label: __("Cost Center"),
+                  fieldtype: "MultiSelectList",
+                  options: "Cost Center",
+                  get_data: function (txt) { return []; },
+                },
+                {
+                  fieldname: "categorize_by",
+                  label: __("Categorize by"),
+                  fieldtype: "Select",
+                  options: [
+                    "",
+                    { label: __("By Voucher"), value: "voucher" },
+                    { label: __("By Account"), value: "account" },
+                  ],
+                },
+                {
+                  fieldname: "private_filter",
+                  fieldtype: "Data",
+                  hidden: 1,
+                },
+              ],
+            };
+          ''',
+        },
+      }));
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:' + server.port.toString());
+    try {
+      final definition = await api.fetchWorkspaceReportDefinition(reportName: 'Sales Register');
+      final filters = definition['filters'] as List;
+      expect(filters, hasLength(4));
+      expect(filters[0]['fieldname'], 'from_date');
+      expect(filters[0]['label'], 'From Date');
+      expect(filters[0]['fieldtype'], 'Date');
+      expect(filters[0]['reqd'], 1);
+      // Dynamic JS defaults and get_data callbacks are intentionally not executed.
+      expect(filters[0].containsKey('default'), isFalse);
+      expect(filters[1]['fieldtype'], 'MultiSelectList');
+      expect(filters[1]['options'], 'Cost Center');
+      expect(filters[2]['options'], [
+        '',
+        {'label': 'By Voucher', 'value': 'voucher'},
+        {'label': 'By Account', 'value': 'account'},
+      ]);
+      expect(filters[3]['hidden'], 1);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+}
