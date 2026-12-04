@@ -242,7 +242,7 @@ void main() {
   });
 
 
-  testWidgets('bank reconciliation report selects only active company Bank accounts', (tester) async {
+  testWidgets('bank reconciliation report selects active company Bank and Cash accounts', (tester) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     var reportAccount = '';
     var reportName = '';
