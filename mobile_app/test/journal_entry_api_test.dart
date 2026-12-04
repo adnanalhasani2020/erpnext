@@ -218,12 +218,17 @@ void main() {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Journal Entry', 'name': 'JV-ORIGINAL',
           'company': 'Company A', 'docstatus': 1,
+          'voucher_type': 'Bank Entry', 'cheque_no': 'CHQ-ORIG',
+          'cheque_date': '2026-11-09', 'is_opening': 'No',
           'accounts': [
             {
               'account': 'Foreign Receivable - AC',
               'debit_in_account_currency': 10,
               'credit_in_account_currency': 0,
               'debit': 25, 'credit': 0, 'exchange_rate': 2.5,
+              'reference_due_date': '2026-12-01',
+              'user_remark': 'Original line note',
+              'is_advance': 'Yes',
             },
             {
               'account': 'Local Bank - AC',
@@ -267,10 +272,16 @@ void main() {
       );
       expect(result['name'], 'JV-REVERSAL-001');
       expect(payload?['multi_currency'], 1);
+      expect(payload?['voucher_type'], 'Bank Entry');
+      expect(payload?['cheque_no'], 'CHQ-ORIG');
+      expect(payload?['cheque_date'], '2026-11-09');
       final rows = payload?['accounts'] as List;
       expect(rows[0]['credit_in_account_currency'], 10);
       expect(rows[0]['debit_in_account_currency'], 0);
       expect(rows[0]['exchange_rate'], 2.5);
+      expect(rows[0]['reference_due_date'], '2026-12-01');
+      expect(rows[0]['user_remark'], 'Original line note');
+      expect(rows[0]['is_advance'], 'Yes');
       expect(rows[1]['debit_in_account_currency'], 25);
       expect(rows[1]['credit_in_account_currency'], 0);
     } finally {
