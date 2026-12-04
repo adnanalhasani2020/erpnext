@@ -348,11 +348,11 @@ void main() {
         }}));
       } else {
         request.response.statusCode = HttpStatus.notFound;
-        request.response.write(jsonEncode({'message': 'Unexpected request: \${request.uri}'}));
+        request.response.write(jsonEncode({'message': 'Unexpected request: ${request.uri}'}));
       }
       await request.response.close();
     });
-    final api = FrappeApi()..configure('http://127.0.0.1:\${server.port}');
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
     try {
       await tester.pumpWidget(MaterialApp(
         home: Material(
