@@ -434,6 +434,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     required String doctype,
     required String label,
     String? current,
+    String? account,
   }) async {
     final isMasterReference = const {
       'Cost Center', 'Project', 'Customer', 'Supplier', 'Employee',
@@ -475,7 +476,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 : await widget.api.fetchDocTypeRows(
                     doctype: doctype,
                     fields: doctype == 'Bank Account'
-                        ? const ['name', 'company', 'is_company_account', 'disabled', 'account_name', 'bank']
+                        ? const ['name', 'company', 'account', 'is_company_account', 'disabled', 'account_name', 'bank']
                         : referenceHasCompany
                             ? const ['name', 'company', 'disabled', 'is_group', 'status']
                             : const ['name', 'disabled', 'is_group', 'status'],
@@ -487,6 +488,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                       if (referenceHasCompany && _company != null)
                         ['company', '=', _company],
                       if (doctype == 'Bank Account') ...[
+                        ['account', '=', account ?? ''],
                         ['is_company_account', '=', 1],
                         ['disabled', '=', 0],
                       ],
@@ -501,7 +503,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true)) &&
                 (doctype != 'Employee' || row['status'] == null || row['status'] == 'Active') &&
                 (doctype != 'Bank Account' ||
-                    (row['is_company_account'] == 1 || row['is_company_account'] == true))
+                    ((row['is_company_account'] == 1 || row['is_company_account'] == true) &&
+                     row['account']?.toString() == account))
               ).toList(growable: false);
               if (more) {
                 final known = results.map((row) => row['name']).toSet();
@@ -668,6 +671,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 line.account.text = value;
                line.partyType = '';
                line.party.clear();
+                line.bankAccount.clear();
                 final selected = _accountOptions.firstWhere(
                   (row) => row['name']?.toString() == value,
                   orElse: () => <String, dynamic>{},
@@ -749,6 +753,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                   doctype: 'Bank Account',
                   label: 'حساب البنك',
                   current: line.bankAccount.text,
+                  account: line.account.text,
                 );
                 if (selected != null && mounted) setState(() => line.bankAccount.text = selected);
               },
