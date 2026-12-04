@@ -330,7 +330,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         });
       } else if (_standardReportName == 'Bank Reconciliation Statement') {
         if (_reportAccountController.text.trim().isEmpty) {
-          throw const FormatException('أدخل حساب البنك أو الصندوق لتشغيل كشف التسوية البنكية.');
+          throw const FormatException('اختر حساب البنك لتشغيل كشف التسوية البنكية.');
         }
         filters.addAll({
           'account': _reportAccountController.text.trim(),
