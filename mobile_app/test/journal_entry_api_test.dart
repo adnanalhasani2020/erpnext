@@ -75,7 +75,8 @@ void main() {
       } else if (segments.contains('Sales Invoice')) {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Sales Invoice', 'name': 'SINV-001', 'company': 'Company A',
-          'customer': 'CUST-001',
+          'customer': 'CUST-001', 'docstatus': 1,
+          'outstanding_amount': 50, 'debit_to': 'Foreign Receivable - AC',
         }}));
       } else if (segments.contains('Account')) {
         final account = segments.last;
