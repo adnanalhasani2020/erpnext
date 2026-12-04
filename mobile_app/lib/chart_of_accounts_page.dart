@@ -490,6 +490,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
     currency.dispose();
     accountType.dispose();
     if (result == true && mounted) {
+      _invalidateAccountBalances();
       await load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -803,7 +804,10 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('دليل الحسابات'), actions: [
       IconButton(tooltip: 'فتح قائمة الجوال', onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkspaceNativeDestinationPage(api: widget.api, title: 'Account', linkType: 'DocTypeList', target: 'Account'))), icon: const Icon(Icons.arrow_forward)),
-      IconButton(onPressed: loading ? null : () => load(), icon: const Icon(Icons.refresh)),
+      IconButton(onPressed: loading ? null : () {
+         _invalidateAccountBalances();
+         load();
+       }, icon: const Icon(Icons.refresh)),
       IconButton(onPressed: company == null || loading || loadingMore ? null : () => showAccountEditor(),
         tooltip: 'إضافة حساب', icon: const Icon(Icons.add)),
     ]),
@@ -814,6 +818,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
         items: widget.companies.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name))).toList(),
         onChanged: loading || loadingMore ? null : (v) {
           setState(() { company = v; rows = []; offset = 0; hasMore = false; error = null; });
+          _invalidateAccountBalances();
           load();
         },
       )),
