@@ -100,18 +100,18 @@ class FrappeApi extends _FrappeApiCore with MasterDataApiMixin, InventoryApiMixi
       'Country': ['name'],
       'Employee': ['name', 'employee_name', 'status', 'company'],
       'Brand': ['name'],
-      'Manufacturer': ['name', 'manufacturer_name'],
+      'Manufacturer': ['name', 'short_name', 'full_name'],
       'BOM': ['name', 'item', 'is_active', 'is_default'],
-      'Quality Inspection Template': ['name', 'item_code', 'quality_inspection_template_name'],
+      'Quality Inspection Template': ['name', 'quality_inspection_template_name'],
       'Cost Center': ['name', 'cost_center_name', 'company', 'is_group', 'disabled', 'lft', 'rgt'],
       'Project': ['name', 'project_name', 'company', 'status'],
       'Department': ['name', 'department_name', 'company', 'parent_department', 'is_group', 'disabled'],
       'Designation': ['name', 'designation_name'],
-      'Leave Type': ['name', 'is_lwp', 'is_ppl', 'max_days_allowed'],
+      'Leave Type': ['name', 'is_lwp', 'is_ppl', 'max_leaves_allowed'],
       'Account': ['name', 'account_name', 'company', 'account_type', 'root_type', 'is_group', 'disabled'],
       'Company': ['name', 'abbr', 'default_currency'],
-      'Sales Partner': ['name', 'partner_name', 'commission_rate', 'disabled'],
-      'Campaign': ['name', 'campaign_name', 'status'],
+      'Sales Partner': ['name', 'partner_name', 'commission_rate'],
+      'Campaign': ['name', 'campaign_name'],
     };
 
   static const core.Map<String, Set<String>> _masterDataWritableFields = {
