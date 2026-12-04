@@ -243,3 +243,6 @@ The static filter parser is isolated in api/report_filter_parser.dart and import
 
 
 The shared ERPNext Sales/Purchase Trends filter objects are also mirrored as declarative metadata when a trend report extends those helpers rather than defining an inline filter array. This restores period, grouping, basis, fiscal year and item selectors for Sales Invoice/Order/Quotation Trends and Purchase Invoice/Order/Receipt Trends without running the shared JavaScript.
+
+
+For trend reports, the current Fiscal Year default is resolved from the ERPNext Fiscal Year records using the current date range, rather than approximating a fiscal calendar locally. If the user lacks permission to read Fiscal Year records, the selector remains available for manual selection.
