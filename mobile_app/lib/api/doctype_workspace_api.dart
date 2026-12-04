@@ -81,6 +81,18 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
               break;
             }
           }
+          if (sidebar == null) {
+            for (final candidate in moduleSidebars.values) {
+              if (candidate is core.Map<String, dynamic> &&
+                  candidate['module']?.toString() == workspaceModule &&
+                  (candidate['name']?.toString() == workspaceName ||
+                   candidate['label']?.toString() == workspaceTitle) &&
+                  candidate['items'] is List) {
+                sidebar = candidate;
+                break;
+              }
+            }
+          }
           final hasWorkspaceSpecificSidebar =
               merged['sidebar_items'] is List &&
               (merged['sidebar_items'] as List).isNotEmpty;
