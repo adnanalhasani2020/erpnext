@@ -21,7 +21,19 @@ void main() {
         request.response.write(jsonEncode({
           'message': {
             'workspace_pages': [
-              {'name': 'Selling', 'title': 'Selling'},
+              {
+                'name': 'Selling',
+                'title': 'Selling',
+                'sidebar_items': [
+                  {'type': 'Section Break', 'label': 'تقارير القائمة الجانبية'},
+                  {
+                    'type': 'Link',
+                    'link_type': 'Report',
+                    'link_to': 'Sales Register',
+                    'label': 'سجل المبيعات',
+                  },
+                ],
+              },
             ],
           },
         }));
@@ -71,6 +83,8 @@ void main() {
       expect(find.text('المبيعات'), findsNWidgets(2));
       expect(find.text('الطلبات'), findsOneWidget);
       expect(find.text('Sales Order'), findsOneWidget);
+      expect(find.text('تقارير القائمة الجانبية'), findsOneWidget);
+      expect(find.text('سجل المبيعات'), findsOneWidget);
 
       await tester.tap(find.text('Sales Order'));
       await tester.pump();
