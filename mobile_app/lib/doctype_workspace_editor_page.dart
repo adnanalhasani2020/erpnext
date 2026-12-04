@@ -208,7 +208,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
     return const ['=', '!='];
   }
 
-  Future<String?> _pickLinkValue(String target) async {
+  Future<String?> _pickLinkValue(String target, {List<List<dynamic>> filters = const []}) async {
     final query = TextEditingController();
     List<Map<String, dynamic>> rows = [];
     List<String> displayFields = const [];
@@ -225,7 +225,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
           .map((f) => f['fieldname'].toString()).where((f) => f != 'name').take(4).toList();
         rows = await widget.api.fetchDocTypeRows(
           doctype: target, fields: displayFields, search: query.text.trim(),
-          searchFields: displayFields,
+          searchFields: displayFields, filters: filters,
         );
       } catch (e) {
         error = e.toString().replaceFirst('Exception: ', '');
@@ -947,7 +947,22 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                             tooltip: 'اختيار سجل',
                             onPressed: readOnlyNow ? null : () async {
                               final target = isLink ? f['options'].toString() : dynamicLinkTarget.trim();
-                              final selected = await _pickLinkValue(target);
+                              final linkFilters = <List<dynamic>>[];
+                              if (widget.definition.doctype == 'Account' && key == 'parent_account') {
+                                final companyValue = (
+                                  controllers['company']?.text ??
+                                  selections['company'] ??
+                                  source?['company']?.toString() ??
+                                  ''
+                                ).trim();
+                                if (companyValue.isNotEmpty) {
+                                  linkFilters.addAll([
+                                    ['company', '=', companyValue],
+                                    ['is_group', '=', 1],
+                                  ]);
+                                }
+                              }
+                              final selected = await _pickLinkValue(target, filters: linkFilters);
                               if (selected != null) { controller.text = selected; refresh(() {}); }
                             },
                             icon: const Icon(Icons.search),
