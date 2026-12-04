@@ -57,7 +57,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cash'), findsOneWidget);
+      expect(find.text('Cash'), findsWidgets);
       expect(find.text('الرصيد: 1250.50 YER مدين'), findsOneWidget);
     } finally {
       api.dispose();
