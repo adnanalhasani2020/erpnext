@@ -160,7 +160,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
     final selectedCompany = _company?.trim() ?? '';
     if (selectedCompany.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك.')),
+        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك أو الصندوق.')),
       );
       return null;
     }
