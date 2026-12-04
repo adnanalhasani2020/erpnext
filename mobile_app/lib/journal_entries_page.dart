@@ -306,6 +306,107 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     }
   }
 
+  Future<String?> _chooseJournalReference({
+    required String doctype,
+    required String label,
+    String? current,
+  }) async {
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchMasterDataRows(
+              doctype: doctype,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((row) =>
+                row['company']?.toString() == _company &&
+                row['disabled'] != 1 && row['disabled'] != true &&
+                (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true))
+              ).toList(growable: false);
+              if (more) {
+                final known = results.map((row) => row['name']).toSet();
+                results.addAll(eligible.where((row) => !known.contains(row['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == FrappeApi.pageSize;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار $label', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل البيانات'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد نتائج ضمن الشركة المحددة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final row = results[index];
+                          final id = row['name']?.toString() ?? '';
+                          final display = (row['cost_center_name'] ?? row['project_name'] ?? id).toString();
+                          return ListTile(
+                            title: Text(display),
+                            subtitle: Text(id),
+                            trailing: current == id ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل نتائج إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('القيود اليومية'), actions: [
@@ -431,9 +532,35 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             Expanded(child: TextField(controller: line.credit, enabled: !_saving && !_submitting, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'دائن بعملة الحساب'))),
           ]),
           const SizedBox(height: 8),
-          TextField(controller: line.costCenter, enabled: !_saving && !_submitting, decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)')),
+          TextFormField(
+            controller: line.costCenter,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () async {
+              final selected = await _chooseJournalReference(
+                doctype: 'Cost Center',
+                label: 'مركز التكلفة',
+                current: line.costCenter.text,
+              );
+              if (selected != null && mounted) setState(() => line.costCenter.text = selected);
+            },
+            decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)', hintText: 'ابحث واختر من مراكز الشركة', suffixIcon: Icon(Icons.search)),
+          ),
           const SizedBox(height: 8),
-          TextField(controller: line.project, enabled: !_saving && !_submitting, decoration: const InputDecoration(labelText: 'المشروع (اختياري)')),
+          TextFormField(
+            controller: line.project,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () async {
+              final selected = await _chooseJournalReference(
+                doctype: 'Project',
+                label: 'المشروع',
+                current: line.project.text,
+              );
+              if (selected != null && mounted) setState(() => line.project.text = selected);
+            },
+            decoration: const InputDecoration(labelText: 'المشروع (اختياري)', hintText: 'ابحث واختر من مشاريع الشركة', suffixIcon: Icon(Icons.search)),
+          ),
         ])));
       }),
       OutlinedButton.icon(onPressed: _saving || _submitting ? null : () => setState(() => _lines.add(_JournalLine())), icon: const Icon(Icons.add), label: const Text('إضافة سطر')),
