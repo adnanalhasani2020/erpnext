@@ -45,6 +45,8 @@ const erpDocTypeLabelHints = <ErpDocTypeDefinition>[
   ErpDocTypeDefinition('المحاسبة', 'دفاتر المالية', 'Finance Book', Icons.menu_book_outlined),
   ErpDocTypeDefinition('المحاسبة', 'الأبعاد المحاسبية', 'Accounting Dimension', Icons.schema_outlined),
   ErpDocTypeDefinition('المحاسبة', 'قوالب القيود اليومية', 'Journal Entry Template', Icons.description_outlined),
+  ErpDocTypeDefinition('المحاسبة', 'قيد إقفال الفترة', 'Period Closing Voucher', Icons.lock_clock_outlined),
+  ErpDocTypeDefinition('المحاسبة', 'إعادة تقييم سعر الصرف', 'Exchange Rate Revaluation', Icons.currency_exchange_outlined),
   ErpDocTypeDefinition('المحاسبة', 'فئات الاستقطاع الضريبي', 'Tax Withholding Category', Icons.receipt_long_outlined),
   ErpDocTypeDefinition('المحاسبة', 'مجموعات الاستقطاع الضريبي', 'Tax Withholding Group', Icons.account_tree_outlined),
   ErpDocTypeDefinition('المحاسبة', 'طلبات الدفع', 'Payment Request', Icons.request_quote_outlined),
