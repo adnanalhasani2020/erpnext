@@ -305,3 +305,6 @@ Customer Profile Editor also now uses searchable ERPNext selectors for Customer 
 
 
 The metadata-driven native DocType editor now treats Link and Dynamic Link inputs as selection-only: Link values open the ERPNext permission-filtered record picker, and a Dynamic Link stays unavailable until its linked DocType is selected. Standard Link filters use the same record picker instead of accepting arbitrary typed values.
+
+
+Stock-tracking references are also selection-only where stock already exists: Sales Invoice and Delivery Note serial/batch fields are read-only and use the existing available-serial/batch picker; Material Issue and Material Transfer now use that same picker against the source warehouse. Purchase Receipt and purchase-side serial/batch entry remain editable because those are new identifiers being received, not existing stock references.
