@@ -140,6 +140,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
     _balanceRequestGeneration++;
     _balancesCompany = null;
     _accountBalances = {};
+    _loadingBalances = false;
     _balanceError = null;
   }
 
