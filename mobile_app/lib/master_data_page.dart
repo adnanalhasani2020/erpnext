@@ -195,7 +195,10 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
     if (widget.type == 'Sales Person') fields['commission_rate']!.text = '0';
     if (widget.companies.isNotEmpty) company = widget.companies.first.name;
     if (editing) load();
-    if (widget.type == 'Item') _loadSelectOptions();
+    if (widget.type == 'Item') {
+      selectOptionsLoading = true;
+      _loadSelectOptions();
+    }
     // Reference options are queried on demand, with server-side search and pagination.
   }
 
@@ -208,7 +211,6 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
 
   Future<void> _loadSelectOptions() async {
     if (widget.type != 'Item') return;
-    setState(() => selectOptionsLoading = true);
     try {
       final meta = await widget.api.fetchDocTypeMeta(widget.type);
       final definitions = (meta['fields'] as List? ?? const [])
