@@ -583,7 +583,12 @@ class _NativeQuickList extends StatefulWidget {
 }
 
 class _NativeQuickListState extends State<_NativeQuickList> {
+  final TextEditingController _search = TextEditingController();
   late Future<List<Map<String, dynamic>>> _future;
+
+  String get _doctype => widget.definition['document_type']?.toString() ?? '';
+  String get _label => widget.definition['label']?.toString() ?? _doctype;
+
   @override
   void initState() {
     super.initState();
@@ -591,38 +596,87 @@ class _NativeQuickListState extends State<_NativeQuickList> {
   }
 
   @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _searchRows() {
+    setState(() {
+      _future = widget.api.fetchWorkspaceQuickListRows(
+        widget.definition,
+        search: _search.text.trim(),
+      );
+    });
+  }
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
     future: _future,
     builder: (context, snapshot) {
-      final doctype = widget.definition['document_type']?.toString() ?? '';
-      final label = widget.definition['label']?.toString() ?? doctype;
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const ListTile(title: Text('تحميل القائمة السريعة...'), subtitle: LinearProgressIndicator());
-      }
-      if (snapshot.hasError) {
-        return ListTile(leading: const Icon(Icons.error_outline), title: Text(label), subtitle: Text(snapshot.error.toString()));
-      }
       final rows = snapshot.data ?? const <Map<String, dynamic>>[];
-      if (rows.isEmpty) return ListTile(leading: const Icon(Icons.list_alt), title: Text(label), subtitle: const Text('لا توجد سجلات مطابقة.'));
       return Column(children: [
-        for (final row in rows)
-          ListTile(
-            dense: true,
-            leading: const Icon(Icons.description_outlined),
-            title: Text((row['_mobile_title'] ?? row['name'] ?? 'مستند').toString()),
-            subtitle: Text([
-              if (row['status'] != null) row['status'].toString(),
-              if (row['workflow_state'] != null) row['workflow_state'].toString(),
-              if (row['modified'] != null) row['modified'].toString(),
-            ].join(' • ')),
-            trailing: const Icon(Icons.chevron_left),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkspaceNativeDestinationPage(
-              api: widget.api,
-              title: label,
-              linkType: 'DocTypeDocument',
-              target: '${doctype}|${row['name']}',
-            ))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: TextField(
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _searchRows(),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: 'بحث داخل القائمة السريعة',
+              hintText: 'الاسم أو الحقول الظاهرة للمستند',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'تنفيذ البحث',
+                onPressed: snapshot.connectionState == ConnectionState.waiting
+                    ? null : _searchRows,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ),
           ),
+        ),
+        if (snapshot.connectionState == ConnectionState.waiting)
+          const ListTile(title: Text('تحميل القائمة السريعة...'), subtitle: LinearProgressIndicator())
+        else if (snapshot.hasError)
+          ListTile(
+            leading: const Icon(Icons.error_outline),
+            title: Text(_label),
+            subtitle: Text(snapshot.error.toString().replaceFirst('Exception: ', '')),
+            trailing: IconButton(
+              tooltip: 'إعادة المحاولة',
+              onPressed: _searchRows,
+              icon: const Icon(Icons.refresh),
+            ),
+          )
+        else if (rows.isEmpty)
+          ListTile(
+            leading: const Icon(Icons.list_alt),
+            title: Text(_label),
+            subtitle: Text(_search.text.trim().isEmpty
+                ? 'لا توجد سجلات مطابقة.'
+                : 'لا توجد نتائج لهذا البحث.'),
+          )
+        else ...[
+          for (final row in rows)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.description_outlined),
+              title: Text((row['_mobile_title'] ?? row['name'] ?? 'مستند').toString()),
+              subtitle: Text([
+                if (row['status'] != null) row['status'].toString(),
+                if (row['workflow_state'] != null) row['workflow_state'].toString(),
+                if (row['modified'] != null) row['modified'].toString(),
+              ].join(' • ')),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkspaceNativeDestinationPage(
+                api: widget.api,
+                title: _label,
+                linkType: 'DocTypeDocument',
+                target: '${_doctype}|${row['name']}',
+              ))),
+            ),
+        ],
       ]);
     },
   );
