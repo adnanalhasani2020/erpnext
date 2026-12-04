@@ -72,8 +72,6 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('المبيعات').first);
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Additional Reports'));
       await tester.pumpAndSettle();
 
