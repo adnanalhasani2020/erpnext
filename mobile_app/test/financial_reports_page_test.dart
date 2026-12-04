@@ -305,7 +305,7 @@ void main() {
       await tester.pump();
       expect(find.text('Main Bank'), findsOneWidget);
       expect(find.text('Office Expense'), findsNothing);
-      expect(find.text('Cash Box'), findsNothing);
+      expect(find.text('Cash Box'), findsOneWidget);
       expect(find.text('Bank Group'), findsNothing);
       expect(find.text('Old Bank'), findsNothing);
       await tester.tap(find.text('Main Bank'));
