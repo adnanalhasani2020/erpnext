@@ -299,3 +299,6 @@ Additional reference-field work in the same pass:
 - Customer and Supplier directory API models now include additional contact, country, tax, currency, and price-list details so the mobile directory can show more of the fields returned by ERPNext.
 
 The audit has also confirmed that Sales Invoice, Purchase, Stock Transfer/Delivery, Bank Reconciliation, and Payment Reconciliation already use ERPNext-backed dropdowns/search flows for their primary company, party, item, warehouse, and bank-account references. Remaining database-backed free-text fields still need a screen-by-screen pass; this section records completed replacements, not blanket completion.
+
+
+Customer Profile Editor also now uses searchable ERPNext selectors for Customer Group, Territory, Currency, and Selling Price List, matching the reference behavior used by the master-data editor.
