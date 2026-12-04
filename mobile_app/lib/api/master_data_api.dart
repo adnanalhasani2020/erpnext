@@ -71,7 +71,7 @@ mixin MasterDataApiMixin on _FrappeApiCore {
 
   Future<List<ErpCustomer>> fetchCustomers({int start = 0, String? search}) async {
       final uri = Uri.parse('$_baseUrl/api/resource/Customer').replace(queryParameters: {
-        'fields': jsonEncode(['name', 'customer_name', 'customer_type', 'customer_group', 'territory']),
+        'fields': jsonEncode(['name', 'customer_name', 'customer_type', 'customer_group', 'territory', 'mobile_no', 'email_id', 'default_currency', 'default_price_list', 'tax_id']),
         'filters': jsonEncode([['disabled', '=', 0]]),
         if (search != null && search.trim().isNotEmpty) 'or_filters': jsonEncode(["name","customer_name"].map((field) => [field, 'like', '%${search.trim()}%']).toList()),
         'limit_page_length': FrappeApi.pageSize.toString(),
@@ -166,7 +166,7 @@ mixin MasterDataApiMixin on _FrappeApiCore {
 
   Future<List<ErpSupplier>> fetchSuppliers({int start = 0, String? search}) async {
       final uri = Uri.parse('$_baseUrl/api/resource/Supplier').replace(queryParameters: {
-        'fields': jsonEncode(['name', 'supplier_name', 'supplier_group', 'supplier_type']),
+        'fields': jsonEncode(['name', 'supplier_name', 'supplier_group', 'supplier_type', 'country', 'mobile_no', 'email_id', 'tax_id']),
         'filters': jsonEncode([['disabled', '=', 0]]),
         if (search != null && search.trim().isNotEmpty) 'or_filters': jsonEncode(["name","supplier_name"].map((field) => [field, 'like', '%${search.trim()}%']).toList()),
         'limit_page_length': FrappeApi.pageSize.toString(),
