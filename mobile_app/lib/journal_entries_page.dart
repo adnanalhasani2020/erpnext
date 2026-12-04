@@ -841,6 +841,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 setState(() {
                   line.referenceType = value;
                   line.referenceName.clear();
+                  line.referenceDueDate.clear();
                 });
               },
             ),
