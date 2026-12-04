@@ -15,6 +15,7 @@ The authenticated Workspace directory keeps each accounting DocType as its own d
 - Payment Reconciliation and Process Payment Reconciliation → separate native reconciliation and background-job workflows, including the dedicated job log destination.
 - General Ledger, Trial Balance, Balance Sheet, Profit and Loss, Cash Flow and other visible Workspace Reports → independent metadata-driven report screens. Filters and results are loaded from ERPNext rather than copied into hard-coded mobile schemas.
 - Cost Center, Bank Account, Fiscal Year, Budget, Mode of Payment, Payment Terms Template, tax templates, Finance Book and Accounting Dimension → their own metadata-driven DocType screens when exposed by the installed Workspace. They are not combined into a fabricated master-data form.
+- Item, Customer, Supplier, Warehouse, Item Group, Customer Group, Supplier Group, Territory, Sales Person, UOM and Price List → focused quick editors for common fields plus a full metadata-driven ERPNext form for new and existing records, so the complete installed field set and child tables remain reachable without changing ERPNext's DocTypes.
 
 Item Catalog details also expose the full metadata-driven Item form, including supported child tables, custom fields and native activity records. The specialized catalog remains the fast browse/stock/price/barcode surface.
 
