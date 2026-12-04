@@ -955,188 +955,188 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               ].join(' • '),
             ),
             children: [
-            TextFormField(
-              key: ValueKey('journal-bank-account-$i-${line.bankAccount.text}'),
-              controller: line.bankAccount,
-              readOnly: true,
-              enabled: !_saving && !_submitting,
-              onTap: _saving || _submitting ? null : () async {
-                final selected = await _chooseJournalReference(
-                  doctype: 'Bank Account',
-                  label: 'حساب البنك',
-                  current: line.bankAccount.text,
-                  account: line.account.text,
-                );
-                if (selected != null && mounted) setState(() => line.bankAccount.text = selected);
-              },
-              decoration: const InputDecoration(
-                labelText: 'حساب البنك (اختياري)',
-                hintText: 'اختر حساب بنك الشركة',
-                suffixIcon: Icon(Icons.search),
+              TextFormField(
+                key: ValueKey('journal-bank-account-$i-${line.bankAccount.text}'),
+                controller: line.bankAccount,
+                readOnly: true,
+                enabled: !_saving && !_submitting,
+                onTap: _saving || _submitting ? null : () async {
+                  final selected = await _chooseJournalReference(
+                    doctype: 'Bank Account',
+                    label: 'حساب البنك',
+                    current: line.bankAccount.text,
+                    account: line.account.text,
+                  );
+                  if (selected != null && mounted) setState(() => line.bankAccount.text = selected);
+                },
+                decoration: const InputDecoration(
+                  labelText: 'حساب البنك (اختياري)',
+                  hintText: 'اختر حساب بنك الشركة',
+                  suffixIcon: Icon(Icons.search),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              key: ValueKey('journal-is-advance-$i-${line.isAdvance}'),
-              initialValue: _advanceOptions.contains(line.isAdvance) ? line.isAdvance : null,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'هل هذا السطر سلفة؟',
-                helperText: _advanceOptions.isEmpty
-                    ? 'خيارات السلفة غير متاحة من تعريف ERPNext.'
-                    : null,
-              ),
-              items: _advanceOptions.map((value) => DropdownMenuItem(
-                value: value,
-                child: Text(value == 'No' ? 'لا' : value == 'Yes' ? 'نعم' : value),
-              )).toList(),
-              onChanged: _saving || _submitting || _advanceOptions.isEmpty
-                  ? null
-                  : (value) {
-                      if (value != null) setState(() => line.isAdvance = value);
-                    },
-            ),
-            TextFormField(
-              key: ValueKey('journal-reference-due-date-$i-${line.referenceDueDate.text}'),
-              controller: line.referenceDueDate,
-              readOnly: true,
-              enabled: !_saving && !_submitting && line.referenceType.isNotEmpty,
-              onTap: _saving || _submitting || line.referenceType.isEmpty
-                  ? null : () => _pickJournalLineDate(line),
-              decoration: const InputDecoration(
-                labelText: 'تاريخ استحقاق المرجع (اختياري)',
-                suffixIcon: Icon(Icons.calendar_today),
-              ),
-            ),
-            TextFormField(
-              controller: line.userRemark,
-              enabled: !_saving && !_submitting,
-              minLines: 1,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'ملاحظة السطر (اختياري)'),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              key: ValueKey('journal-party-type-$i-${line.partyType}'),
-              initialValue: _partyTypesFor(line).contains(line.partyType) ? line.partyType : '',
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'نوع الطرف (اختياري)'),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('بدون طرف')),
-                ...{
-                  ..._partyTypesFor(line),
-                  if (line.partyType.isNotEmpty) line.partyType,
-                }.map((value) => DropdownMenuItem(
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('journal-is-advance-$i-${line.isAdvance}'),
+                initialValue: _advanceOptions.contains(line.isAdvance) ? line.isAdvance : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'هل هذا السطر سلفة؟',
+                  helperText: _advanceOptions.isEmpty
+                      ? 'خيارات السلفة غير متاحة من تعريف ERPNext.'
+                      : null,
+                ),
+                items: _advanceOptions.map((value) => DropdownMenuItem(
                   value: value,
-                  child: Text(switch (value) {
-                    'Customer' => 'عميل',
-                    'Supplier' => 'مورد',
-                    'Employee' => 'موظف',
-                    'Shareholder' => 'مساهم',
-                    _ => value,
-                  }),
-                )),
-              ],
-              onChanged: _saving || _submitting ? null : (value) {
-                if (value == null) return;
-                setState(() {
-                  line.partyType = value;
-                  line.party.clear();
-                  line.referenceType = '';
-                  line.referenceName.clear();
-                  line.referenceDueDate.clear();
-                });
-              },
-            ),
-            if (line.partyType.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: TextFormField(
-                  key: ValueKey('journal-party-$i-${line.partyType}-${line.party.text}'),
-                  controller: line.party,
-                  readOnly: true,
-                  enabled: !_saving && !_submitting,
-                  onTap: _saving || _submitting ? null : () async {
-                    final selected = await _chooseJournalReference(
-                      doctype: line.partyType,
-                      label: line.partyType == 'Customer' ? 'العميل'
-                          : line.partyType == 'Supplier' ? 'المورد'
-                          : line.partyType == 'Employee' ? 'الموظف' : 'المساهم',
-                      current: line.party.text,
-                    );
-                    if (selected != null && mounted) setState(() {
-                       line.party.text = selected;
-                       line.referenceName.clear();
-                       line.referenceDueDate.clear();
-                     });
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'الطرف',
-                    hintText: 'ابحث واختر الطرف من ERPNext',
-                    suffixIcon: Icon(Icons.search),
-                  ),
+                  child: Text(value == 'No' ? 'لا' : value == 'Yes' ? 'نعم' : value),
+                )).toList(),
+                onChanged: _saving || _submitting || _advanceOptions.isEmpty
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => line.isAdvance = value);
+                      },
+              ),
+              TextFormField(
+                key: ValueKey('journal-reference-due-date-$i-${line.referenceDueDate.text}'),
+                controller: line.referenceDueDate,
+                readOnly: true,
+                enabled: !_saving && !_submitting && line.referenceType.isNotEmpty,
+                onTap: _saving || _submitting || line.referenceType.isEmpty
+                    ? null : () => _pickJournalLineDate(line),
+                decoration: const InputDecoration(
+                  labelText: 'تاريخ استحقاق المرجع (اختياري)',
+                  suffixIcon: Icon(Icons.calendar_today),
                 ),
               ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              key: ValueKey('journal-reference-type-$i-${line.referenceType}'),
-              initialValue: line.referenceType.isEmpty ? '' : line.referenceType,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'نوع المرجع (اختياري)',
-                helperText: _referenceTypesLoading
-                    ? 'جارٍ تحميل الخيارات من ERPNext...'
-                    : _referenceTypes.isEmpty
-                        ? 'خيارات نوع المرجع غير متاحة من تعريف ERPNext.'
-                        : null,
+              TextFormField(
+                controller: line.userRemark,
+                enabled: !_saving && !_submitting,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'ملاحظة السطر (اختياري)'),
               ),
-              items: [
-                const DropdownMenuItem(value: '', child: Text('بدون مرجع')),
-                ...{
-                  ..._referenceTypes,
-                  if (line.referenceType.isNotEmpty) line.referenceType,
-                }.map((value) => DropdownMenuItem(value: value, child: Text(value))),
-              ],
-              onChanged: _saving || _submitting || _referenceTypesLoading ? null : (value) {
-                if (value == null) return;
-                setState(() {
-                  line.referenceType = value;
-                  line.referenceName.clear();
-                  line.referenceDueDate.clear();
-                });
-              },
-            ),
-            if (line.referenceType.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: TextFormField(
-                  key: ValueKey('journal-reference-name-$i-${line.referenceType}-${line.referenceName.text}'),
-                  controller: line.referenceName,
-                  readOnly: true,
-                  enabled: !_saving && !_submitting,
-                  onTap: _saving || _submitting ? null : () async {
-                    if (const {'Sales Order', 'Purchase Order'}.contains(line.referenceType) &&
-                        (line.partyType.isEmpty || line.party.text.trim().isEmpty)) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('حدد نوع الطرف والطرف أولاً لاختيار أمر البيع أو الشراء.')),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('journal-party-type-$i-${line.partyType}'),
+                initialValue: line.partyType,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'نوع الطرف (اختياري)'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('بدون طرف')),
+                  ...{
+                    ..._partyTypesFor(line),
+                    if (line.partyType.isNotEmpty) line.partyType,
+                  }.map((value) => DropdownMenuItem(
+                    value: value,
+                    child: Text(switch (value) {
+                      'Customer' => 'عميل',
+                      'Supplier' => 'مورد',
+                      'Employee' => 'موظف',
+                      'Shareholder' => 'مساهم',
+                      _ => value,
+                    }),
+                  )),
+                ],
+                onChanged: _saving || _submitting ? null : (value) {
+                  if (value == null) return;
+                  setState(() {
+                    line.partyType = value;
+                    line.party.clear();
+                    line.referenceType = '';
+                    line.referenceName.clear();
+                    line.referenceDueDate.clear();
+                  });
+                },
+              ),
+              if (line.partyType.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextFormField(
+                    key: ValueKey('journal-party-$i-${line.partyType}-${line.party.text}'),
+                    controller: line.party,
+                    readOnly: true,
+                    enabled: !_saving && !_submitting,
+                    onTap: _saving || _submitting ? null : () async {
+                      final selected = await _chooseJournalReference(
+                        doctype: line.partyType,
+                        label: line.partyType == 'Customer' ? 'العميل'
+                            : line.partyType == 'Supplier' ? 'المورد'
+                            : line.partyType == 'Employee' ? 'الموظف' : 'المساهم',
+                        current: line.party.text,
                       );
-                      return;
-                    }
-                    final selected = await _chooseJournalReference(
-                      doctype: line.referenceType,
-                      label: 'المستند المرجعي',
-                      current: line.referenceName.text,
-                      additionalFilters: _journalReferenceFilters(line),
-                    );
-                    if (selected != null && mounted) setState(() => line.referenceName.text = selected);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'رقم المرجع',
-                    hintText: 'ابحث واختر المستند المرجعي',
-                    suffixIcon: Icon(Icons.search),
+                      if (selected != null && mounted) setState(() {
+                         line.party.text = selected;
+                         line.referenceName.clear();
+                         line.referenceDueDate.clear();
+                       });
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'الطرف',
+                      hintText: 'ابحث واختر الطرف من ERPNext',
+                      suffixIcon: Icon(Icons.search),
+                    ),
                   ),
                 ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('journal-reference-type-$i-${line.referenceType}'),
+                initialValue: line.referenceType.isEmpty ? '' : line.referenceType,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'نوع المرجع (اختياري)',
+                  helperText: _referenceTypesLoading
+                      ? 'جارٍ تحميل الخيارات من ERPNext...'
+                      : _referenceTypes.isEmpty
+                          ? 'خيارات نوع المرجع غير متاحة من تعريف ERPNext.'
+                          : null,
+                ),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('بدون مرجع')),
+                  ...{
+                    ..._referenceTypes,
+                    if (line.referenceType.isNotEmpty) line.referenceType,
+                  }.map((value) => DropdownMenuItem(value: value, child: Text(value))),
+                ],
+                onChanged: _saving || _submitting || _referenceTypesLoading ? null : (value) {
+                  if (value == null) return;
+                  setState(() {
+                    line.referenceType = value;
+                    line.referenceName.clear();
+                    line.referenceDueDate.clear();
+                  });
+                },
               ),
+              if (line.referenceType.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextFormField(
+                    key: ValueKey('journal-reference-name-$i-${line.referenceType}-${line.referenceName.text}'),
+                    controller: line.referenceName,
+                    readOnly: true,
+                    enabled: !_saving && !_submitting,
+                    onTap: _saving || _submitting ? null : () async {
+                      if (const {'Sales Order', 'Purchase Order'}.contains(line.referenceType) &&
+                          (line.partyType.isEmpty || line.party.text.trim().isEmpty)) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('حدد نوع الطرف والطرف أولاً لاختيار أمر البيع أو الشراء.')),
+                        );
+                        return;
+                      }
+                      final selected = await _chooseJournalReference(
+                        doctype: line.referenceType,
+                        label: 'المستند المرجعي',
+                        current: line.referenceName.text,
+                        additionalFilters: _journalReferenceFilters(line),
+                      );
+                      if (selected != null && mounted) setState(() => line.referenceName.text = selected);
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'رقم المرجع',
+                      hintText: 'ابحث واختر المستند المرجعي',
+                      suffixIcon: Icon(Icons.search),
+                    ),
+                  ),
+                ),
   
             ],
           ),
