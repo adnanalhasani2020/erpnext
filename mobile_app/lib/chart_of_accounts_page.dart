@@ -292,7 +292,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
       if (accountTypeField.isNotEmpty) {
         accountTypeValues.addAll(
           (accountTypeField.first['options']?.toString() ?? '')
-              .split('\\n')
+              .split('\n')
               .map((value) => value.trim())
               .where((value) => value.isNotEmpty),
         );
