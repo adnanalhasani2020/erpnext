@@ -1115,10 +1115,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                     readOnly: true,
                     enabled: !_saving && !_submitting,
                     onTap: _saving || _submitting ? null : () async {
-                      if (const {'Sales Order', 'Purchase Order'}.contains(line.referenceType) &&
+                      if ((line.referenceType.startsWith('Sales') ||
+                           line.referenceType.startsWith('Purchase')) &&
                           (line.partyType.isEmpty || line.party.text.trim().isEmpty)) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('حدد نوع الطرف والطرف أولاً لاختيار أمر البيع أو الشراء.')),
+                          const SnackBar(content: Text('حدد نوع الطرف والطرف أولاً لاختيار مستند البيع أو الشراء.')),
                         );
                         return;
                       }
