@@ -176,7 +176,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
   void initState() {
     super.initState();
     final keys = widget.type == 'Item'
-      ? ['item_code', 'item_name', 'item_group', 'stock_uom']
+      ? ['item_code', 'item_name', 'item_group', 'stock_uom', 'brand', 'country_of_origin', 'weight_per_unit', 'weight_uom', 'description', 'standard_rate', 'valuation_method', 'default_item_manufacturer', 'default_manufacturer_part_no', 'default_bom', 'quality_inspection_template', 'variant_of', 'serial_no_series', 'batch_number_series', 'default_material_request_type', 'lead_time_days', 'safety_stock']
       : widget.type == 'Customer'
         ? ['customer_name', 'customer_group', 'territory', 'tax_id', 'mobile_no', 'email_id', 'website', 'default_currency', 'default_price_list']
       : widget.type == 'Supplier'
@@ -314,7 +314,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
               TextField(controller: searchController, textInputAction: TextInputAction.search, onSubmitted: (_) { refresh(() { rows = []; offset = 0; hasMore = false; }); load(refresh); }, decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search), suffixIcon: IconButton(onPressed: loading ? null : () { refresh(() { rows = []; offset = 0; hasMore = false; }); load(refresh); }, icon: const Icon(Icons.search)))),
               if (loading) const LinearProgressIndicator(),
               if (loadError != null) ListTile(title: const Text('تعذر تحميل النتائج'), subtitle: Text(loadError!)),
-              Expanded(child: rows.isEmpty && !loading ? const Center(child: Text('لا توجد نتائج مطابقة.')) : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) { final row = rows[index]; final id = row['name']?.toString() ?? ''; final display = (row['warehouse_name'] ?? row['item_name'] ?? row['customer_name'] ?? row['supplier_name'] ?? row['item_group_name'] ?? row['customer_group_name'] ?? row['territory_name'] ?? row['sales_person_name'] ?? row['uom_name'] ?? row['price_list_name'] ?? row['currency_name'] ?? row['employee_name'] ?? id).toString(); return ListTile(title: Text(display), subtitle: Text(id), onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id)); })),
+              Expanded(child: rows.isEmpty && !loading ? const Center(child: Text('لا توجد نتائج مطابقة.')) : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) { final row = rows[index]; final id = row['name']?.toString() ?? ''; final display = (row['warehouse_name'] ?? row['item_name'] ?? row['customer_name'] ?? row['supplier_name'] ?? row['item_group_name'] ?? row['customer_group_name'] ?? row['territory_name'] ?? row['sales_person_name'] ?? row['uom_name'] ?? row['price_list_name'] ?? row['currency_name'] ?? row['employee_name'] ?? row['manufacturer_name'] ?? row['quality_inspection_template_name'] ?? row['item_name'] ?? row['item'] ?? id).toString(); return ListTile(title: Text(display), subtitle: Text(id), onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id)); })),
               if (hasMore || loading) OutlinedButton.icon(onPressed: loading || !hasMore ? null : () => load(refresh, more: true), icon: const Icon(Icons.expand_more), label: const Text('تحميل نتائج إضافية')),
             ])),
           );
@@ -432,6 +432,23 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
           if (widget.type == 'Item') ...[
             field('item_code', 'رمز الصنف', required: true), field('item_name', 'اسم الصنف', required: true),
             referenceField('item_group', 'مجموعة الأصناف', 'Item Group', required: true, groupsOnly: true), referenceField('stock_uom', 'وحدة القياس', 'UOM', required: true),
+            referenceField('brand', 'العلامة التجارية', 'Brand'),
+            referenceField('country_of_origin', 'بلد المنشأ', 'Country'),
+            referenceField('weight_uom', 'وحدة الوزن', 'UOM'),
+            referenceField('default_item_manufacturer', 'المصنّع الافتراضي', 'Manufacturer'),
+            referenceField('default_bom', 'قائمة المواد الافتراضية', 'BOM'),
+            referenceField('quality_inspection_template', 'قالب فحص الجودة', 'Quality Inspection Template'),
+            referenceField('variant_of', 'الصنف الأساسي للمتغير', 'Item'),
+            field('weight_per_unit', 'الوزن لكل وحدة', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            field('standard_rate', 'السعر القياسي', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            field('lead_time_days', 'مدة التوريد بالأيام', keyboard: TextInputType.number),
+            field('safety_stock', 'مخزون الأمان', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            field('valuation_method', 'طريقة التقييم'),
+            field('default_material_request_type', 'نوع طلب المواد الافتراضي'),
+            field('default_manufacturer_part_no', 'رقم قطعة المصنّع'),
+            field('serial_no_series', 'نمط ترقيم الأرقام التسلسلية'),
+            field('batch_number_series', 'نمط ترقيم الدفعات'),
+            field('description', 'وصف الصنف'),
             toggle('صنف مخزني', stock, (v) => setState(() => stock = v)),
             toggle('تتبع بالأرقام التسلسلية', serial, (v) => setState(() { serial = v; if (v) batch = false; })),
             toggle('تتبع بالدفعات', batch, (v) => setState(() { batch = v; if (v) serial = false; })),
