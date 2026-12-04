@@ -784,17 +784,24 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     for (final filter in _filters.where(_isFilterVisible)) {
       final fieldname = _fieldname(filter);
       final requiredField = _isFilterRequired(filter);
-      if (requiredField && filter['fieldtype']?.toString() == 'Check' &&
-          _values[fieldname] != true) {
+      final type = filter['fieldtype']?.toString() ?? '';
+      if (requiredField && type == 'Check' && _values[fieldname] != true) {
         setState(() => _error = 'الحقل ${_label(filter)} مطلوب.');
+        return;
+      }
+      if (requiredField && type == 'MultiSelectList' &&
+          (_values[fieldname] as List? ?? const []).isEmpty) {
+        setState(() => _error = 'اختر قيمة واحدة على الأقل في ${_label(filter)}.');
         return;
       }
     }
     final generation = ++_generation;
     final filters = <String, dynamic>{};
-    for (final filter in _filters.where(_isFilterVisible)) {
+    for (final filter in _filters) {
       final fieldname = _fieldname(filter);
-      if (fieldname.isEmpty) continue;
+      if (fieldname.isEmpty || filter['fieldtype']?.toString() == 'Break') continue;
+      final explicitlyHidden = filter['hidden'] == 1 || filter['hidden'] == true;
+      if (!_isFilterVisible(filter) && !explicitlyHidden) continue;
       final value = _normalizedFilterValue(filter);
       if (value != null) filters[fieldname] = value;
     }
