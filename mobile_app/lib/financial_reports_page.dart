@@ -33,6 +33,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
   bool _receivables = true;
   bool _showInventoryValuation = false;
   bool _showStandardReport = false;
+  bool _includePosTransactions = false;
   bool _standardLoading = false;
   String _standardReportName = 'Profit and Loss Statement';
   String? _standardError;
@@ -366,7 +367,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         filters.addAll({
           'account': _reportAccountController.text.trim(),
           'report_date': _reportDate(_reportTo),
-          'include_pos_transactions': 0,
+          'include_pos_transactions': _includePosTransactions ? 1 : 0,
         });
       } else if (_standardReportName == 'Sales Analytics') {
         filters.addAll({
@@ -683,6 +684,16 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                 ),
               ),
             ),
+          ),
+        if (_standardReportName == 'Bank Reconciliation Statement')
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _includePosTransactions,
+            onChanged: _standardLoading
+                ? null
+                : (value) => setState(() => _includePosTransactions = value ?? false),
+            title: const Text('تضمين معاملات نقاط البيع'),
+            subtitle: const Text('اعرض معاملات نقاط البيع ضمن كشف التسوية البنكية.'),
           ),
         const SizedBox(height: 10),
         FilledButton.icon(
