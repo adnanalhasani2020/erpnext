@@ -480,7 +480,7 @@ mixin AccountingApiMixin on _FrappeApiCore {
           if (referenceName.isNotEmpty) 'reference_name': referenceName,
           if (againstType.isNotEmpty) 'against_voucher_type': againstType,
           if (againstVoucher.isNotEmpty) 'against_voucher': againstVoucher,
-          if (row['is_advance'] != null) 'is_advance': row['is_advance'],
+          
         });
       }
       if (debitTotal <= 0 || (debitTotal - creditTotal).abs() > 0.005) throw FormatException('القيد غير متوازن. المدين ' + debitTotal.toStringAsFixed(2) + ' والدائن ' + creditTotal.toStringAsFixed(2) + '.');
