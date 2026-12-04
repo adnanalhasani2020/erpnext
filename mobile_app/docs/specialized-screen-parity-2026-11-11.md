@@ -289,3 +289,13 @@ Completed in this pass:
 The master-data directory cards now show more of the corresponding ERPNext record details and clearer record-count context. API regression tests cover the newly supported reference doctypes.
 
 This is a staged parity pass, not a claim that every Link/Dynamic Link field in every mobile workflow is complete. The remaining screen audit must cover the sales, purchase, stock, HR, payroll, payment, and reconciliation composers and replace every remaining database-backed free-text reference with a permission-aware selector. Fields that are genuine Data, numeric, date, or free-text values remain editable text inputs. No changes are made to ERPNext core schema, DocTypes, fields, or server business rules.
+
+
+Additional reference-field work in the same pass:
+- HR workflows now use searchable Employee, Department, Designation, Leave Type, Account, and Cost Center selectors for employee, attendance, and expense references. Leave Type and Expense Claim Type fields already backed by ERPNext records remain dropdowns sourced from the server.
+- Payroll currency is loaded from enabled Currency records and presented as a dropdown; the company default is preferred when available.
+- Pricing Rule and Promotional Scheme forms now select Item, Item Group, Brand, Customer, Customer Group, Territory, Sales Partner, Campaign, Warehouse, Currency, Company, and UOM references from ERPNext records as applicable to the chosen rule scope.
+- Bulk Payment Reconciliation task forms now select Customer/Supplier/Employee parties, company-scoped Receivable/Payable and Bank/Cash accounts, and leaf Cost Centers. Payment Reconciliation's currency-difference account also uses a company-scoped Account selector.
+- Customer and Supplier directory API models now include additional contact, country, tax, currency, and price-list details so the mobile directory can show more of the fields returned by ERPNext.
+
+The audit has also confirmed that Sales Invoice, Purchase, Stock Transfer/Delivery, Bank Reconciliation, and Payment Reconciliation already use ERPNext-backed dropdowns/search flows for their primary company, party, item, warehouse, and bank-account references. Remaining database-backed free-text fields still need a screen-by-screen pass; this section records completed replacements, not blanket completion.
