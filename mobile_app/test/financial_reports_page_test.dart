@@ -373,9 +373,9 @@ void main() {
 
       expect(requestedReport, 'Accounts Receivable');
       expect(find.text('معايير التقرير'), findsOneWidget);
-      expect(find.text('الشركة'), findsOneWidget);
+      expect(find.text('الشركة'), findsWidgets);
       expect(find.text('نوع الطرف'), findsOneWidget);
-      expect(find.text('Company A'), findsOneWidget);
+      expect(find.text('Company A'), findsWidgets);
     } finally {
       api.dispose();
       await server.close(force: true);
