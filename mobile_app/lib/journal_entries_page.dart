@@ -525,6 +525,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     required String label,
     String? current,
     String? account,
+    String? party,
     List<List<dynamic>> additionalFilters = const [],
   }) async {
     final isMasterReference = const {
@@ -568,13 +569,20 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           if (loading || (more && !hasMore)) return;
           refresh(() { loading = true; loadError = null; });
           try {
-            final page = isMasterReference
-                ? await widget.api.fetchMasterDataRows(
-                    doctype: doctype,
+            final page = doctype == 'Journal Entry'
+                ? await widget.api.fetchJournalEntryReferenceOptions(
+                    account: account ?? '',
+                    party: party,
                     search: query.text,
                     start: more ? offset : 0,
                   )
-                : await widget.api.fetchDocTypeRows(
+                : isMasterReference
+                    ? await widget.api.fetchMasterDataRows(
+                        doctype: doctype,
+                        search: query.text,
+                        start: more ? offset : 0,
+                      )
+                    : await widget.api.fetchDocTypeRows(
                     doctype: doctype,
                     fields: doctype == 'Bank Account'
                         ? const ['name', 'company', 'account', 'is_company_account', 'disabled', 'account_name', 'bank']
@@ -659,7 +667,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                         itemBuilder: (context, index) {
                           final row = results[index];
                           final id = row['name']?.toString() ?? '';
-                          final display = (row['cost_center_name'] ?? row['project_name'] ?? id).toString();
+                          final display = (row['description'] ?? row['cost_center_name'] ?? row['project_name'] ?? id).toString();
                           return ListTile(
                             title: Text(display),
                             subtitle: Text(id),
@@ -1132,6 +1140,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                         doctype: line.referenceType,
                         label: 'المستند المرجعي',
                         current: line.referenceName.text,
+                        account: line.account.text,
+                        party: line.party.text.trim().isEmpty ? null : line.party.text.trim(),
                         additionalFilters: _journalReferenceFilters(line),
                       );
                       if (selected != null && mounted) setState(() => line.referenceName.text = selected);
