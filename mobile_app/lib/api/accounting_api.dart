@@ -383,8 +383,8 @@ mixin AccountingApiMixin on _FrappeApiCore {
       'account': cleanAccount,
       if (cleanParty.isNotEmpty) 'party': cleanParty,
     };
-    final uri = Uri.parse(_baseUrl + '/api/method/frappe.desk.search.search_link')
-        .replace(queryParameters: {
+    final uri = Uri.parse(_baseUrl)
+        .replace(path: '/api/method/frappe.desk.search.search_link', queryParameters: {
       'doctype': 'Journal Entry',
       'txt': search.trim(),
       'query': 'erpnext.accounts.doctype.journal_entry.journal_entry.get_against_jv',
