@@ -184,7 +184,7 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
                 if (row['disabled'] == 1 || row['disabled'] == true) return false;
                 if (row['company'] != null && row['company'].toString() != _company) return false;
                 if (doctype == 'Employee' && row['status']?.toString() != 'Active') return false;
-                if ((doctype == 'Account' || doctype == 'Cost Center') &&
+                if ((doctype == 'Account' || doctype == 'Cost Center' || doctype == 'Department') &&
                     (row['is_group'] == 1 || row['is_group'] == true)) return false;
                 return true;
               }).toList(growable: false);
