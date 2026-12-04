@@ -84,7 +84,13 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
           final hasWorkspaceSpecificSidebar =
               merged['sidebar_items'] is List &&
               (merged['sidebar_items'] as List).isNotEmpty;
-          if (sidebar == null && !hasWorkspaceSpecificSidebar) {
+          const moduleHomeWorkspaceNames = <String, String>{
+            'Accounts': 'Accounting',
+          };
+          final moduleHomeName = moduleHomeWorkspaceNames[workspaceModule] ?? workspaceModule;
+          final isModuleHomeWorkspace =
+              workspaceName == moduleHomeName || workspaceTitle == moduleHomeName;
+          if (sidebar == null && !hasWorkspaceSpecificSidebar && isModuleHomeWorkspace) {
             for (final candidate in moduleSidebars.values) {
               if (candidate is core.Map<String, dynamic> &&
                   candidate['module']?.toString() == workspaceModule &&
