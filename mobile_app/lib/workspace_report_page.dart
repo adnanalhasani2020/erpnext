@@ -195,6 +195,15 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   bool _isFilterVisible(Map<String, dynamic> filter) {
     if (filter['hidden'] == 1 || filter['hidden'] == true) return false;
     if (filter['fieldtype']?.toString() == 'Break') return false;
+    final fieldname = _fieldname(filter);
+    if (widget.reportName == 'Accounts Receivable' &&
+        fieldname == 'customer_group' && _values['party_type']?.toString() != 'Customer') {
+      return false;
+    }
+    if (widget.reportName == 'Sales Analytics' &&
+        fieldname == 'entity' && _values['tree_type']?.toString() == 'Order Type') {
+      return false;
+    }
     return _evaluateFilterDependency(filter['depends_on']?.toString());
   }
 
@@ -240,7 +249,10 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       filter['fieldname']?.toString() ?? '';
 
   String _label(Map<String, dynamic> filter) {
-    final source = filter['label']?.toString() ?? _fieldname(filter);
+    var source = filter['label']?.toString() ?? _fieldname(filter);
+    if (_fieldname(filter) == 'entity' && _values['tree_type']?.toString().isNotEmpty == true) {
+      source = _values['tree_type'].toString();
+    }
     const translations = <String, String>{
       'Company': 'الشركة',
       'From Date': 'من تاريخ',
@@ -351,7 +363,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       value += ' ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00';
     }
     _controllers[fieldname]?.text = value;
-    setState(() => _values[fieldname] = value);
+    _setFilterValue(fieldname, value);
   }
 
   List<List<dynamic>> _reportLinkFilters(String target) {
@@ -599,6 +611,45 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     return result;
   }
 
+
+  void _setFilterValue(String fieldname, dynamic value) {
+    setState(() {
+      _values[fieldname] = value;
+      if (fieldname == 'tree_type' &&
+          const {'Sales Analytics', 'Purchase Analytics'}.contains(widget.reportName)) {
+        _values['entity'] = <String>[];
+      }
+      if (widget.reportName == 'Sales Order Analysis' &&
+          const {'from_date', 'to_date'}.contains(fieldname)) {
+        _values['sales_order'] = <String>[];
+      }
+      if (fieldname == 'group_by_so' && value == true) {
+        _values['group_by_item'] = false;
+      }
+      if (fieldname == 'group_by_item' && value == true) {
+        _values['group_by_so'] = false;
+      }
+      if (widget.reportName == 'Stock Ledger' && fieldname == 'batch_no') {
+        _values['segregate_serial_batch_bundle'] =
+            value != null && value.toString().trim().isNotEmpty;
+      }
+      if (widget.reportName == 'General Ledger' && fieldname == 'voucher_no' &&
+          value != null && value.toString().trim().isNotEmpty) {
+        _values['categorize_by'] = 'Categorize by Voucher (Consolidated)';
+      }
+      if (fieldname == 'party_type' &&
+          const {'General Ledger', 'Accounts Receivable'}.contains(widget.reportName)) {
+        _values['party'] = <String>[];
+        if (widget.reportName == 'General Ledger') {
+          _values['party_name'] = '';
+          _values['tax_id'] = '';
+          _controllers['party_name']?.clear();
+          _controllers['tax_id']?.clear();
+        }
+      }
+    });
+  }
+
   Widget _buildFilter(Map<String, dynamic> filter) {
     final fieldname = _fieldname(filter);
     if (fieldname.isEmpty) return const SizedBox.shrink();
@@ -612,7 +663,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         contentPadding: EdgeInsets.zero,
         title: Text(label),
         value: _values[fieldname] == true,
-        onChanged: readOnlyNow ? null : (value) => setState(() => _values[fieldname] = value ?? false),
+        onChanged: readOnlyNow ? null : (value) => _setFilterValue(fieldname, value ?? false),
       );
     }
 
@@ -631,11 +682,11 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                 FilterChip(
                   label: Text(_optionLabel(filter, option)),
                   selected: selected.contains(option),
-                  onSelected: readOnlyNow ? null : (checked) => setState(() {
+                  onSelected: readOnlyNow ? null : (checked) {
                     final next = Set<String>.from(selected);
                     if (checked) { next.add(option); } else { next.remove(option); }
-                    _values[fieldname] = next.toList();
-                  }),
+                    _setFilterValue(fieldname, next.toList());
+                  },
                 ),
             ],
           ),
@@ -670,15 +721,15 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
             for (final value in selected)
               InputChip(
                 label: Text(value),
-                onDeleted: readOnlyNow ? null : () => setState(() {
+                onDeleted: readOnlyNow ? null : () {
                   final next = Set<String>.from(selected)..remove(value);
-                  _values[fieldname] = next.toList();
-                }),
+                  _setFilterValue(fieldname, next.toList());
+                },
               ),
             OutlinedButton.icon(
               onPressed: readOnlyNow || linkTarget.isEmpty ? null : () async {
                 final values = await _pickLinkValues(linkTarget, selectedValues: selected.toList());
-                if (values != null && mounted) setState(() => _values[fieldname] = values);
+                if (values != null && mounted) _setFilterValue(fieldname, values);
               },
               icon: const Icon(Icons.search),
               label: Text(selected.isEmpty ? 'اختيار سجلات' : 'تعديل الاختيار'),
@@ -702,7 +753,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         validator: requiredField
             ? (value) => value == null || value.isEmpty ? 'هذا الحقل مطلوب' : null
             : null,
-        onChanged: readOnlyNow ? null : (value) => setState(() => _values[fieldname] = value ?? ''),
+        onChanged: readOnlyNow ? null : (value) => _setFilterValue(fieldname, value ?? ''),
       );
     }
 
@@ -744,7 +795,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
               final selected = await _pickLinkValue(linkTarget);
               if (selected != null && mounted) {
                 _controllers[fieldname]?.text = selected;
-                setState(() => _values[fieldname] = selected);
+                _setFilterValue(fieldname, selected);
               }
             } finally {
               if (mounted) setState(() => _linkSearchLoading = false);
@@ -758,7 +809,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       validator: requiredField
           ? (value) => value == null || value.trim().isEmpty ? 'هذا الحقل مطلوب' : null
           : null,
-      onChanged: (value) => setState(() => _values[fieldname] = value),
+      onChanged: (value) => _setFilterValue(fieldname, value),
     );
   }
 
