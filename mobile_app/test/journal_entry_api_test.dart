@@ -362,4 +362,42 @@ void main() {
       );
     });
   });
+  test('Journal Entry references use ERPNext get_against_jv permission query', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      expect(request.method, 'GET');
+      expect(request.uri.path, '/api/method/frappe.desk.search.search_link');
+      expect(request.uri.queryParameters['doctype'], 'Journal Entry');
+      expect(
+        request.uri.queryParameters['query'],
+        'erpnext.accounts.doctype.journal_entry.journal_entry.get_against_jv',
+      );
+      expect(request.uri.queryParameters['txt'], 'JV');
+      final filters = jsonDecode(request.uri.queryParameters['filters']!) as Map;
+      expect(filters['account'], 'Debtors - Company A');
+      expect(filters['party'], 'CUST-001');
+      expect(request.uri.queryParameters['searchfield'], 'name');
+      expect(int.parse(request.uri.queryParameters['page_length']!), greaterThan(0));
+      expect(request.uri.queryParameters['start'], '0');
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({'message': [
+        {'value': 'JV-0001', 'description': '2026-11-09 • Opening entry'},
+      ]}));
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      final rows = await api.fetchJournalEntryReferenceOptions(
+        account: 'Debtors - Company A',
+        party: 'CUST-001',
+        search: 'JV',
+      );
+      expect(rows.single['name'], 'JV-0001');
+      expect(rows.single['description'], '2026-11-09 • Opening entry');
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
 }
