@@ -59,6 +59,10 @@ void main() {
           'doctype': 'Bank Account', 'name': 'BA-001', 'company': 'Company A',
           'is_company_account': 1, 'disabled': 0, 'account': 'Local Bank - AC',
         }}));
+      } else if (segments.contains('Mode of Payment')) {
+        request.response.write(jsonEncode({'data': {
+          'doctype': 'Mode of Payment', 'name': 'Bank Transfer',
+        }}));
       } else if (segments.contains('Party Type')) {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Party Type', 'name': 'Customer', 'account_type': 'Receivable',
@@ -102,6 +106,15 @@ void main() {
         company: 'Company A',
         postingDate: '2026-11-09',
         remark: 'Foreign currency test',
+        voucherType: 'Bank Entry',
+        chequeNo: 'CHQ-001',
+        chequeDate: '2026-11-09',
+        billNo: 'BILL-001',
+        billDate: '2026-11-08',
+        dueDate: '2026-12-08',
+        isOpening: 'No',
+        modeOfPayment: 'Bank Transfer',
+        payToReceivedFrom: 'Main Branch',
         accounts: const [
           {
             'account': 'Foreign Receivable - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5,
@@ -115,6 +128,15 @@ void main() {
       );
       expect(result['name'], 'JV-MULTI-0001');
       expect(submittedPayload?['multi_currency'], 1);
+      expect(submittedPayload?['voucher_type'], 'Bank Entry');
+      expect(submittedPayload?['cheque_no'], 'CHQ-001');
+      expect(submittedPayload?['cheque_date'], '2026-11-09');
+      expect(submittedPayload?['bill_no'], 'BILL-001');
+      expect(submittedPayload?['bill_date'], '2026-11-08');
+      expect(submittedPayload?['due_date'], '2026-12-08');
+      expect(submittedPayload?['is_opening'], 'No');
+      expect(submittedPayload?['mode_of_payment'], 'Bank Transfer');
+      expect(submittedPayload?['pay_to_recd_from'], 'Main Branch');
       final rows = submittedPayload?['accounts'] as List;
       expect(rows[0]['account_currency'], 'EUR');
       expect(rows[0]['exchange_rate'], 2.5);
@@ -264,6 +286,22 @@ void main() {
           company: 'Company A',
           postingDate: '09/11/2026',
           remark: '',
+          accounts: const [
+            {'account': 'Cash', 'debit': 10, 'credit': 0},
+            {'account': 'Sales', 'debit': 0, 'credit': 10},
+          ],
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('requires cheque number and date for Bank Entry before network access', () async {
+      await expectLater(
+        api.saveJournalEntryDraft(
+          company: 'Company A',
+          postingDate: '2026-11-09',
+          remark: '',
+          voucherType: 'Bank Entry',
           accounts: const [
             {'account': 'Cash', 'debit': 10, 'credit': 0},
             {'account': 'Sales', 'debit': 0, 'credit': 10},
