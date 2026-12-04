@@ -47,6 +47,10 @@ Audit basis: Flutter source, Frappe API calls and ERPNext workspace/DocType sour
 11. Bank Reconciliation now lists prior Bank Statement Import documents and reads native row-level Data Import Logs.
 12. Payment Reconciliation discovers custom accounting-dimension Link fields from ERPNext metadata, displays them in the mobile filter set, validates values against their linked DocTypes and company filters, and forwards them to the native reconciliation method.
 
+## Native Workspace Quick List search — 2026-12-04
+
+Workspace Quick Lists retain their ERPNext-defined base filter and four-row summary, and now expose a native search field inside the same list. Search is sent through the authenticated Frappe resource API and matches the document name plus available title/status fields on the server; it does not replace or weaken the saved Workspace filter. Empty searches preserve the original Quick List behavior. A focused API test verifies both the saved filter and server-side search clauses.
+
 ## Payment Reconciliation follow-up — 2026-11-11
 
 The mobile screen passes native Payment Reconciliation filters and discovered accounting-dimension fields to the virtual DocType, validates and provides server-search selection for dynamic dimension Link values, supports selected invoice/payment rows and per-currency totals, allows removing or editing FIFO allocation rows, recalculates exchange differences through ERPNext, and captures difference-account and gain/loss posting-date details. The app still caps fetched rows at 500; dynamic accounting-dimension values now have server search and selection, while other Link fields are still typed as ERPNext names rather than selected through searchable Link pickers. Background Process Payment Reconciliation jobs are now handled by a separate mobile workflow. No live ERPNext site was available for acceptance testing.
@@ -179,6 +183,12 @@ No manual tests were run for this follow-up. The repository's GitHub Actions che
 - The standalone Pricing Rule route no longer loads or requires Item Price lists. It fetches Pricing Rules independently, hides the Item Price list selector, and permits the ERPNext Pricing Rule's optional `for_price_list` to remain empty. The combined pricing overview still loads the list when opened without a focused Workspace DocType.
 
 
+## Native report result and chart parity — 2026-12-04
+
+The existing native Query Report page now supports case-insensitive search across returned report columns and ascending/descending sorting on each column. These are presentation-only operations over the permission-checked ERPNext result: source filters and rows are not modified, and CSV/Excel/PDF exports continue to include the full result rather than only the visible search subset. Native Percentage chart responses are rendered as proportional bars per series with both source values and percentages. A widget regression test covers report filter submission, Percentage chart rendering, result search and column sorting.
+
+Remaining report limitations are explicit: arbitrary server JavaScript/client scripts are not executed in Flutter; saved report variants and advanced chart drill-down interactions are not yet implemented. No custom totals or locally reconstructed financial report data is substituted for ERPNext Query Report results.
+
 ## Native report chart follow-up — 2026-11-12
 
 Workspace Query Report results now retain the chart object returned by ERPNext and render supported Bar, Line, Pie and Donut charts with native Flutter CustomPainter widgets. Report columns, rows and summary values remain sourced from the same permission-checked query-report response. Unsupported report chart types show an explicit unsupported state; the app does not execute report JavaScript or calculate chart data locally.
@@ -210,3 +220,99 @@ The generic form also uses the native time picker for ERPNext `Time` fields and 
 ## Sales Person screen alignment — 2026-11-12
 
 The partial Sales Commission screen was removed. The Sales Person Workspace link now opens the native metadata-driven Sales Person DocType list/form, so commission_rate and all other installed DocType fields remain available without presenting a commission-only aggregate as if it were the ERPNext web screen.
+
+
+## Commercial Script Report filter parity — 2026-12-04
+
+The native Workspace Query Report route now recovers declarative filter definitions from the script returned by Frappe's frappe.desk.query_report.get_script when the Report document's filters child table is empty. This is required for standard ERPNext Script Reports whose filters are defined in their report JavaScript files. The mobile parser accepts only static literals (field name, label, field type, static options, required/hidden flags and dependency expressions); it does not evaluate server JavaScript, get_data, on_change, or dynamic default callbacks.
+
+The native filter renderer now:
+- supports MultiSelectList filters backed by a DocType through a searchable multi-select dialog that reads permitted records through the authenticated Frappe resource API;
+- resolves a dynamic MultiSelectList target from another filter when the report declares it through options, and supports the standard Sales/Purchase Analytics entity target selected by tree_type;
+- preserves selected values as arrays when submitting the original report filters to ERPNext;
+- renders static Select option values and labels, hides metadata-marked hidden filters, and supplies conservative calendar defaults for common from_date, to_date, report_date and posting_date fields when their JavaScript defaults cannot be executed;
+- presents the report identity, filter panel and result count in a more structured mobile layout while retaining one route per ERPNext Report link.
+
+ERPNext remains authoritative for report execution, calculations, access permissions and result data. This does not reproduce arbitrary JavaScript callbacks, dependent query constraints embedded only in get_data/get_query, saved report variants, prepared-report lifecycle, or advanced chart drill-down. Such filters must remain visible as unsupported rather than silently executing untrusted script code. Regression coverage verifies safe static extraction and confirms dynamic callbacks/default expressions are not executed.
+
+
+Stock Balance is a special case: its report script delegates the filter definition to ERPNext's shared get_stock_balance_report_settings helper, so get_script does not return an inline filters array. The mobile API now provides a narrow declarative metadata fallback for that exact standard helper, including its date, company, item, warehouse, valuation, UOM and stock-display filters. Warehouse, Cost Center and Account link selectors preserve the company scope; Stock Balance item selection additionally preserves its stock-item and selected item-group constraints. No helper code is executed.
+
+
+The static filter parser is isolated in api/report_filter_parser.dart and imported by the existing Frappe API library. Common commercial report names and filter labels also receive Arabic display labels in the native report screen; the underlying report name, fieldname and submitted values remain unchanged for ERPNext.
+
+
+The shared ERPNext Sales/Purchase Trends filter objects are also mirrored as declarative metadata when a trend report extends those helpers rather than defining an inline filter array. This restores period, grouping, basis, fiscal year and item selectors for Sales Invoice/Order/Quotation Trends and Purchase Invoice/Order/Receipt Trends without running the shared JavaScript.
+
+
+For trend reports, the current Fiscal Year default is resolved from the ERPNext Fiscal Year records using the current date range, rather than approximating a fiscal calendar locally. If the user lacks permission to read Fiscal Year records, the selector remains available for manual selection.
+
+
+The report runner also validates required MultiSelectList selections and retains explicitly hidden filter values in the server request while keeping those controls out of the visible filter panel. Filters hidden by a dependency expression remain omitted until their dependency becomes active.
+
+
+Native report filter dependency callbacks for the common commercial reports are mirrored explicitly rather than executed: changing the Sales/Purchase Analytics tree type clears the previous entity and changes its label/target; Sales Order Analysis clears selected orders when its date range changes and keeps its two grouping toggles mutually exclusive; Stock Ledger updates its serial/batch bundle flag from the batch filter; General Ledger clears party details when party type changes and switches voucher categorization when a voucher number is entered; Accounts Receivable clears the party selection when party type changes and only shows Customer Group for Customer.
+
+
+When both the Report document and report script declare filters, the native loader merges them by fieldname, keeps the script's display order, and lets the Report document's explicit metadata override duplicate fields. This avoids dropping either side of mixed custom/standard report definitions.
+
+
+### Web-only commercial reports discovered and restored to mobile navigation — 2026-12-04
+
+A source comparison of the ERPNext Selling, Buying, Stock, and Financial Reports workspace/sidebar definitions found a navigation parity gap: the mobile directory preferred the Workspace page's card links and discarded the parallel Desk module-sidebar navigation. On current Frappe payloads, the sidebar is returned separately as `module_sidebars` alongside `workspace_pages`; it is not a field on the Workspace resource document. The mobile API now accepts the map-shaped `workspace_pages.pages` payload, prefers a sidebar matching the workspace name/title, preserves workspace-specific sidebar rows, and uses a module-level sidebar only for that module's home workspace when no workspace-specific sidebar exists. The directory and native Workspace view merge card links with sidebar items in their original order and deduplicate equivalent destinations. Lowercase Desk link types such as `report` are normalized before routing.
+
+A comparison across the seven Selling, Buying, Stock, Accounting, Financial Reports, Invoicing, and Payments workspaces found 119 distinct report links in workspace cards and 79 distinct report links in sidebar navigation. Most sidebar reports are already reachable through another workspace card; exactly three report names were sidebar-only across the compared workspaces and therefore missing from the mobile directory before this fix:
+- Available Stock for Packing Items.
+- Budget Variance Report.
+- Pending SO Items For Purchase Request.
+
+The fix also restores the correct per-workspace grouping for other sidebar links (for example, the Financial Reports, Invoicing, and Payments workspaces) without creating duplicate destinations.
+
+These links now enter the same native WorkspaceReportPage route as the Workspace card links; they do not create duplicate report screens or a new app section. The server remains responsible for filtering the sidebar by user access, and the report runner continues to enforce report permissions.
+
+Regression coverage now verifies module-keyed sidebar extraction from the Frappe v16 workspace payload, preservation of legacy sidebar items, and rendering of a sidebar-only Sales Register link in the native Workspace destination.
+
+
+## ERPNext directory reference-field parity — 2026-12-04
+
+A follow-up pass on the existing master-data directories replaces manually typed Link values with searchable selectors backed by permission-checked ERPNext resource reads. The selectors retain server-side pagination and only submit the selected ERPNext document name; they do not create or modify ERPNext DocTypes or schema.
+
+Completed in this pass:
+- Customer default currency now selects from Currency.
+- Supplier country now selects from Country.
+- Sales Person employee now selects an active Employee record.
+- Price List currency now selects from Currency.
+- Item reference fields now include searchable Brand, Country, UOM, Manufacturer, BOM, Quality Inspection Template, and Item selectors where those fields are exposed by the mobile item editor.
+- Chart of Accounts parent account now selects an active group Account belonging to the selected company; account currency selects an enabled Currency. Account Type is a dropdown populated from Account Type values already present in the company's account records.
+- Journal Entry Cost Center and Project now use company-scoped searchable ERPNext selectors; Cost Center options exclude group nodes.
+
+The master-data directory cards now show more of the corresponding ERPNext record details and clearer record-count context. API regression tests cover the newly supported reference doctypes.
+
+This is a staged parity pass, not a claim that every Link/Dynamic Link field in every mobile workflow is complete. The remaining screen audit must cover the sales, purchase, stock, HR, payroll, payment, and reconciliation composers and replace every remaining database-backed free-text reference with a permission-aware selector. Fields that are genuine Data, numeric, date, or free-text values remain editable text inputs. No changes are made to ERPNext core schema, DocTypes, fields, or server business rules.
+
+
+Additional reference-field work in the same pass:
+- HR workflows now use searchable Employee, Department, Designation, Leave Type, Account, and Cost Center selectors for employee, attendance, and expense references. Leave Type and Expense Claim Type fields already backed by ERPNext records remain dropdowns sourced from the server.
+- Payroll currency is loaded from enabled Currency records and presented as a dropdown; the company default is preferred when available.
+- Pricing Rule and Promotional Scheme forms now select Item, Item Group, Brand, Customer, Customer Group, Territory, Sales Partner, Campaign, Warehouse, Currency, Company, and UOM references from ERPNext records as applicable to the chosen rule scope.
+- Bulk Payment Reconciliation task forms now select Customer/Supplier/Employee parties, company-scoped Receivable/Payable and Bank/Cash accounts, and leaf Cost Centers. Payment Reconciliation's currency-difference account also uses a company-scoped Account selector.
+- Customer and Supplier directory API models now include additional contact, country, tax, currency, and price-list details so the mobile directory can show more of the fields returned by ERPNext.
+
+The audit has also confirmed that Sales Invoice, Purchase, Stock Transfer/Delivery, Bank Reconciliation, and Payment Reconciliation already use ERPNext-backed dropdowns/search flows for their primary company, party, item, warehouse, and bank-account references. Remaining database-backed free-text fields still need a screen-by-screen pass; this section records completed replacements, not blanket completion.
+
+
+Customer Profile Editor also now uses searchable ERPNext selectors for Customer Group, Territory, Currency, and Selling Price List, matching the reference behavior used by the master-data editor.
+
+
+The metadata-driven native DocType editor now treats Link and Dynamic Link inputs as selection-only: Link values open the ERPNext permission-filtered record picker, and a Dynamic Link stays unavailable until its linked DocType is selected. Standard Link filters use the same record picker instead of accepting arbitrary typed values.
+
+
+Stock-tracking references are also selection-only where stock already exists: Sales Invoice and Delivery Note serial/batch fields are read-only and use the existing available-serial/batch picker; Material Issue and Material Transfer now use that same picker against the source warehouse. Purchase Receipt and purchase-side serial/batch entry remain editable because those are new identifiers being received, not existing stock references.
+
+## Directory and reference-field audit follow-up — 2026-12-04
+
+The dedicated Attendance draft editor previously allowed the Leave Type Link field to be typed as arbitrary text, unlike Attendance creation and Leave Application forms. It now opens the same permission-checked, searchable ERPNext Leave Type picker and only submits the selected document name. This closes that identified free-text reference gap without changing any ERPNext DocType, field, schema, or business rule.
+
+The directory surfaces remain separate native destinations: Chart of Accounts, Item Catalog, and the master-data directories (Items, Customers, Suppliers, Warehouses, Item Groups, Customer Groups, Territories, Sales Persons, UOMs, Supplier Groups and Price Lists). Reference-only doctypes such as Currency, Country, Brand, Manufacturer, BOM, Quality Inspection Template, Department, Designation, Leave Type, Cost Center, Project, Account, Company, Sales Partner and Campaign are exposed as searchable server-backed pickers where used; they are not exposed as writable master-data forms by this change.
+
+This remains a source-level parity pass. A complete claim of one-to-one parity still requires checking every installed-site custom field, role permission, DocType action and live report result against the user's ERPNext Web instance. Fields that represent new values (names, descriptions, dates, quantities, prices, notes, and newly received serial/batch identifiers) remain editable; existing database references must be selected from ERPNext records. Existing-stock serial/batch values remain selection-only.

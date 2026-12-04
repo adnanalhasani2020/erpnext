@@ -296,10 +296,10 @@ class _SalesWorkflowPageState extends State<SalesWorkflowPage> {
                     Text('${item.name} • ${item.code}', style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text('الكمية: ${row['qty'] ?? 0} • المستودع: ${row['warehouse'] ?? '—'}'),
                     if (item.hasSerialNo)
-                      TextField(controller: fields['serial'], minLines: 2, maxLines: 4,
+                      TextField(controller: fields['serial'], readOnly: true, minLines: 2, maxLines: 4,
                         decoration: const InputDecoration(labelText: 'الأرقام التسلسلية', helperText: 'رقم لكل وحدة. افصل بينها بسطر جديد أو فاصلة.')),
                     if (item.hasBatchNo)
-                      TextField(controller: fields['batch'], decoration: const InputDecoration(labelText: 'رقم الدفعة')),
+                      TextField(controller: fields['batch'], readOnly: true, decoration: const InputDecoration(labelText: 'رقم الدفعة')),
                     if (row['warehouse'] is String && row['warehouse'].toString().isNotEmpty)
                       Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
                         onPressed: () async {

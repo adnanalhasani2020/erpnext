@@ -641,6 +641,104 @@ class _PaymentReconciliationPageState extends State<PaymentReconciliationPage> {
     }
   }
 
+  Future<String?> _chooseReconciliationAccount({String? current}) async {
+    final company = _company;
+    if (company == null || company.isEmpty) return null;
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchAccountingAccounts(
+              company: company,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((row) =>
+                row['is_group'] != 1 && row['is_group'] != true &&
+                row['disabled'] != 1 && row['disabled'] != true
+              ).toList(growable: false);
+              if (more) {
+                final known = results.map((row) => row['name']).toSet();
+                results.addAll(eligible.where((row) => !known.contains(row['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == 200;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار حساب فرق العملة', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: const InputDecoration(labelText: 'ابحث باسم الحساب أو رمزه', prefixIcon: Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل الحسابات'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد حسابات حركة مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final row = results[index];
+                          final id = row['name']?.toString() ?? '';
+                          final label = row['account_name']?.toString() ?? id;
+                          return ListTile(
+                            title: Text(label),
+                            subtitle: Text(id),
+                            trailing: current == id ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل حسابات إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<void> _editAllocation(int index) async {
     final document = _document;
     final raw = document?['allocation'];
@@ -684,10 +782,16 @@ class _PaymentReconciliationPageState extends State<PaymentReconciliationPage> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: differenceAccountController,
+                readOnly: true,
                 decoration: const InputDecoration(
                   labelText: 'حساب فرق العملة (عند وجود فرق)',
-                  helperText: 'حساب حركة تابع للشركة، وفق صلاحيات ERPNext.',
+                  helperText: 'اختر حساب حركة تابعاً للشركة من ERPNext.',
+                  suffixIcon: Icon(Icons.search),
                 ),
+                onTap: () async {
+                  final selected = await _chooseReconciliationAccount(current: differenceAccountController.text);
+                  if (selected != null) differenceAccountController.text = selected;
+                },
               ),
               TextFormField(
                 controller: gainLossDateController,

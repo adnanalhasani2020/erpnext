@@ -146,6 +146,114 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
     }
   }
 
+  Future<String?> _chooseSalesReference({
+    required String doctype,
+    required String label,
+    String? current,
+    String? company,
+  }) async {
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchMasterDataRows(
+              doctype: doctype,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((row) {
+                if (row['disabled'] == 1 || row['disabled'] == true) return false;
+                if (doctype == 'Currency' && (row['enabled'] == 0 || row['enabled'] == false)) return false;
+                if (company != null && company.trim().isNotEmpty &&
+                    row['company'] != null && row['company'].toString() != company.trim()) return false;
+                return true;
+              }).toList(growable: false);
+              if (more) {
+                final known = results.map((row) => row['name']).toSet();
+                results.addAll(eligible.where((row) => !known.contains(row['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == FrappeApi.pageSize;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار $label', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل النتائج'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد نتائج مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final row = results[index];
+                          final id = row['name']?.toString() ?? '';
+                          final display = (row['currency_name'] ?? row['customer_name'] ??
+                            row['customer_group_name'] ?? row['territory_name'] ??
+                            row['partner_name'] ?? row['campaign_name'] ??
+                            row['warehouse_name'] ?? row['item_name'] ??
+                            row['item_group_name'] ?? row['abbr'] ?? id).toString();
+                          return ListTile(
+                            title: Text(display),
+                            subtitle: Text(id),
+                            trailing: current == id ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل نتائج إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<core.Map<String, dynamic>?> _showDiscountEditor({
     core.Map<String, dynamic>? existing,
   }) async {
@@ -248,8 +356,9 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                       onChanged: (v) {
                         if (v != null) {
                           setDialogState(() {
+                            if (v != applyOn) itemCode.clear();
                             applyOn = v;
-                            if (v == 'Transaction') { itemCode.clear(); minQty.clear(); }
+                            if (v == 'Transaction') minQty.clear();
                           });
                         }
                       },
@@ -257,8 +366,17 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                     if (applyOn != 'Transaction') ...[
                       TextFormField(
                         controller: itemCode,
-                        decoration: InputDecoration(labelText: applyOn == 'Item Code' ? 'رمز الصنف' : applyOn == 'Item Group' ? 'اسم مجموعة الأصناف' : 'اسم العلامة التجارية'),
-                        validator: (v) => applyOn != 'Transaction' && (v == null || v.trim().isEmpty) ? 'هذا الحقل مطلوب' : null,
+                        readOnly: true,
+                        decoration: InputDecoration(
+                          labelText: applyOn == 'Item Code' ? 'الصنف' : applyOn == 'Item Group' ? 'مجموعة الأصناف' : 'العلامة التجارية',
+                          suffixIcon: const Icon(Icons.search),
+                        ),
+                        onTap: () async {
+                          final doctype = applyOn == 'Item Code' ? 'Item' : applyOn == 'Item Group' ? 'Item Group' : 'Brand';
+                          final selected = await _chooseSalesReference(doctype: doctype, label: 'قيمة نطاق الصنف', current: itemCode.text);
+                          if (selected != null) setDialogState(() => itemCode.text = selected);
+                        },
+                        validator: (v) => applyOn != 'Transaction' && (v == null || v.trim().isEmpty) ? 'اختر القيمة من ERPNext' : null,
                       ),
                       TextFormField(
                         controller: minQty,
@@ -365,7 +483,12 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                       ),
                       if (!sameItem) TextFormField(
                         controller: freeItem,
-                        decoration: const InputDecoration(labelText: 'رمز الصنف المجاني'),
+                        readOnly: true,
+                        decoration: const InputDecoration(labelText: 'الصنف المجاني', suffixIcon: Icon(Icons.search)),
+                        onTap: () async {
+                          final selected = await _chooseSalesReference(doctype: 'Item', label: 'الصنف المجاني', current: freeItem.text);
+                          if (selected != null) setDialogState(() => freeItem.text = selected);
+                        },
                         validator: (v) => priceOrProductDiscount == 'Product' && !sameItem && (v == null || v.trim().isEmpty) ? 'حدد الصنف المجاني' : null,
                       ),
                       TextFormField(
@@ -383,8 +506,13 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                     ],
                     TextFormField(
                       controller: currency,
-                      decoration: const InputDecoration(labelText: 'العملة'),
-                      validator: (v) => v == null || v.trim().isEmpty ? 'العملة مطلوبة' : null,
+                      readOnly: true,
+                      decoration: const InputDecoration(labelText: 'العملة', suffixIcon: Icon(Icons.search)),
+                      onTap: () async {
+                        final selected = await _chooseSalesReference(doctype: 'Currency', label: 'العملة', current: currency.text);
+                        if (selected != null) setDialogState(() => currency.text = selected);
+                      },
+                      validator: (v) => v == null || v.trim().isEmpty ? 'اختر العملة' : null,
                     ),
                     DropdownButtonFormField<String>(
                       initialValue: applyDiscountOn,
@@ -411,8 +539,8 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                       onChanged: (v) {
                         if (v != null) {
                           setDialogState(() {
+                            if (v != applicableFor) target.clear();
                             applicableFor = v;
-                            if (v.isEmpty) target.clear();
                           });
                         }
                       },
@@ -420,8 +548,22 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                     if (applicableFor.isNotEmpty)
                       TextFormField(
                         controller: target,
-                        decoration: const InputDecoration(labelText: 'رمز العميل أو اسم المجموعة/المنطقة'),
-                        validator: (v) => v == null || v.trim().isEmpty ? 'قيمة نطاق التطبيق مطلوبة' : null,
+                        readOnly: true,
+                        decoration: const InputDecoration(labelText: 'قيمة نطاق التطبيق', suffixIcon: Icon(Icons.search)),
+                        onTap: () async {
+                          final doctype = switch (applicableFor) {
+                            'Customer' => 'Customer',
+                            'Customer Group' => 'Customer Group',
+                            'Territory' => 'Territory',
+                            'Sales Partner' => 'Sales Partner',
+                            'Campaign' => 'Campaign',
+                            _ => '',
+                          };
+                          if (doctype.isEmpty) return;
+                          final selected = await _chooseSalesReference(doctype: doctype, label: 'قيمة نطاق التطبيق', current: target.text);
+                          if (selected != null) setDialogState(() => target.text = selected);
+                        },
+                        validator: (v) => v == null || v.trim().isEmpty ? 'اختر قيمة نطاق التطبيق' : null,
                       ),
                     TextFormField(
                       controller: from,
@@ -434,11 +576,21 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                     ),
                     TextFormField(
                       controller: warehouse,
-                      decoration: const InputDecoration(labelText: 'المستودع المقيد للعرض (اختياري)'),
+                      readOnly: true,
+                      decoration: const InputDecoration(labelText: 'المستودع المقيد للعرض (اختياري)', suffixIcon: Icon(Icons.search)),
+                      onTap: () async {
+                        final selected = await _chooseSalesReference(doctype: 'Warehouse', label: 'المستودع', current: warehouse.text, company: company.text);
+                        if (selected != null) setDialogState(() => warehouse.text = selected);
+                      },
                     ),
                     TextFormField(
                       controller: company,
-                      decoration: const InputDecoration(labelText: 'الشركة (اختياري)'),
+                      readOnly: true,
+                      decoration: const InputDecoration(labelText: 'الشركة (اختياري)', suffixIcon: Icon(Icons.search)),
+                      onTap: () async {
+                        final selected = await _chooseSalesReference(doctype: 'Company', label: 'الشركة', current: company.text);
+                        if (selected != null) setDialogState(() { company.text = selected; warehouse.clear(); });
+                      },
                     ),
                   ],
                 ),
@@ -682,10 +834,15 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                 children: [
                   TextFormField(
                     controller: item,
+                    readOnly: true,
                     enabled: existing == null,
-                    decoration: const InputDecoration(labelText: 'رمز الصنف'),
+                    decoration: const InputDecoration(labelText: 'الصنف', suffixIcon: Icon(Icons.search)),
+                    onTap: existing != null ? null : () async {
+                      final selected = await _chooseSalesReference(doctype: 'Item', label: 'الصنف', current: item.text);
+                      if (selected != null) item.text = selected;
+                    },
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'رمز الصنف مطلوب'
+                        ? 'اختر الصنف من ERPNext'
                         : null,
                   ),
                   TextFormField(
@@ -702,11 +859,21 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                   ),
                   TextFormField(
                     controller: currency,
-                    decoration: const InputDecoration(labelText: 'العملة'),
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'العملة', suffixIcon: Icon(Icons.search)),
+                    onTap: () async {
+                      final selected = await _chooseSalesReference(doctype: 'Currency', label: 'العملة', current: currency.text);
+                      if (selected != null) currency.text = selected;
+                    },
                   ),
                   TextFormField(
                     controller: uom,
-                    decoration: const InputDecoration(labelText: 'وحدة القياس (اختياري)'),
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'وحدة القياس (اختياري)', suffixIcon: Icon(Icons.search)),
+                    onTap: () async {
+                      final selected = await _chooseSalesReference(doctype: 'UOM', label: 'وحدة القياس', current: uom.text);
+                      if (selected != null) uom.text = selected;
+                    },
                   ),
                   TextFormField(
                     controller: validFrom,

@@ -80,6 +80,19 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
     _loadWorkspaceDirectory();
   }
 
+  String _normalizedLinkType(dynamic raw) {
+    switch (raw?.toString().trim().toLowerCase()) {
+      case 'report': return 'Report';
+      case 'doctype':
+      case 'doctype list':
+      case 'doctype_list': return 'DocType';
+      case 'page': return 'Page';
+      case 'dashboard': return 'Dashboard';
+      case 'workspace': return 'Workspace';
+      default: return raw?.toString() ?? '';
+    }
+  }
+
   Map<String, dynamic> _routeOptions(dynamic raw) {
     if (raw is Map) return Map<String, dynamic>.from(raw);
     if (raw is! String || raw.trim().isEmpty) return const {};
@@ -132,12 +145,12 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
         };
         final workspaceLabel = workspaceLabels[workspaceTitle] ?? workspaceTitle;
         if (workspace['type']?.toString() == 'Link') {
-          final linkType = workspace['link_type']?.toString() ?? '';
+          final linkType = _normalizedLinkType(workspace['link_type']);
           final target = workspace['link_to']?.toString().trim() ?? '';
           final supported = _workspaceLinkTypes.contains(linkType);
           final routeOptions = _routeOptions(workspace['route_options']);
           if (supported && target.isNotEmpty &&
-              seen.add('${workspaceName}::اختصارات::${linkType}::${target}::${jsonEncode(routeOptions)}')) {
+              seen.add('${workspaceName}::${linkType}::${target}::${jsonEncode(routeOptions)}')) {
             definitions.add(ErpDocTypeDefinition(
               workspaceLabel,
               workspace['title']?.toString() ?? workspace['label']?.toString() ?? target,
@@ -157,12 +170,12 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
           for (final rawShortcut in shortcuts) {
             if (rawShortcut is! Map) continue;
             final shortcut = Map<String, dynamic>.from(rawShortcut);
-            final shortcutType = shortcut['type']?.toString() ?? '';
+            final shortcutType = _normalizedLinkType(shortcut['type']);
             if (!_workspaceLinkTypes.contains(shortcutType) ||
                 (shortcut['hidden'] == 1 || shortcut['hidden'] == true)) continue;
             final doctype = shortcut['link_to']?.toString().trim() ?? '';
             final routeOptions = _routeOptions(shortcut['route_options']);
-            if (doctype.isEmpty || !seen.add('${workspaceName}::اختصارات::${shortcutType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
+            if (doctype.isEmpty || !seen.add('${workspaceName}::${shortcutType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
             final label = shortcut['label']?.toString().trim() ?? '';
             definitions.add(ErpDocTypeDefinition(
               workspaceLabel,
@@ -181,9 +194,12 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
         // Workspace page cards and the sidebar are two parallel navigation
         // representations. Prefer the page's Card Break grouping when present;
         // use sidebar Section Breaks only for sidebar-only workspaces.
-        final links = workspaceLinks is List && workspaceLinks.isNotEmpty
-            ? List<dynamic>.from(workspaceLinks)
-            : sidebarItems is List ? List<dynamic>.from(sidebarItems) : <dynamic>[];
+        // Workspace page cards and Desk sidebar navigation are parallel
+        // sources. Keep page-card order first, then append sidebar-only links.
+        final links = <dynamic>[
+          if (workspaceLinks is List) ...workspaceLinks,
+          if (sidebarItems is List) ...sidebarItems,
+        ];
         var currentSection = 'عام';
         var hiddenCard = false;
         for (final raw in links) {
@@ -198,11 +214,11 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
           }
           if (hiddenCard) continue;
           final doctype = link['link_to']?.toString().trim() ?? '';
-          final linkType = link['link_type']?.toString() ?? '';
+          final linkType = _normalizedLinkType(link['link_type']);
           final routeOptions = _routeOptions(link['route_options']);
           if (doctype.isEmpty || !_workspaceLinkTypes.contains(linkType) ||
               (link['hidden'] == 1 || link['hidden'] == true) ||
-              !seen.add('${workspaceName}::${currentSection}::${linkType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
+              !seen.add('${workspaceName}::${linkType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
           const translatedLabels = <String, String>{
             'Credit Note': 'إشعار دائن',
             'Debit Note': 'إشعار مدين',

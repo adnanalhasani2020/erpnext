@@ -458,10 +458,21 @@ class _StockWorkflowPageState extends State<StockWorkflowPage> {
                   _field(row['qty'] as TextEditingController, allowZeroQuantity ? 'الكمية الفعلية' : 'الكمية', number: true),
                   if (includeRate) _field(row['rate'] as TextEditingController, 'سعر التقييم', number: true),
                   if (item?.hasSerialNo == true)
-                    TextField(controller: row['serial_no'] as TextEditingController, minLines: 2, maxLines: 4,
-                      decoration: const InputDecoration(labelText: 'الأرقام التسلسلية', helperText: 'رقم لكل وحدة.')),
+                    TextField(
+                      controller: row['serial_no'] as TextEditingController,
+                      readOnly: trackingWarehouse != null,
+                      minLines: 2,
+                      maxLines: 4,
+                      decoration: InputDecoration(
+                        labelText: 'الأرقام التسلسلية',
+                        helperText: trackingWarehouse != null ? 'اختر الأرقام المتاحة من المستودع المصدر.' : 'رقم لكل وحدة.',
+                        suffixIcon: trackingWarehouse != null ? const Icon(Icons.search) : null,
+                      ),
+                    ),
                   if (item?.hasBatchNo == true)
-                    TextField(controller: row['batch_no'] as TextEditingController,
+                    TextField(
+                      controller: row['batch_no'] as TextEditingController,
+                      readOnly: trackingWarehouse != null,
                       onChanged: (value) {
                         if (allowZeroQuantity && row['current_batch_no'] != null &&
                             value.trim() != row['current_batch_no']) {
@@ -472,7 +483,38 @@ class _StockWorkflowPageState extends State<StockWorkflowPage> {
                           });
                         }
                       },
-                      decoration: const InputDecoration(labelText: 'رقم الدفعة')),
+                      decoration: InputDecoration(
+                        labelText: 'رقم الدفعة',
+                        suffixIcon: trackingWarehouse != null ? const Icon(Icons.search) : null,
+                      ),
+                    ),
+                  if (trackingWarehouse != null && item != null && (item.hasSerialNo || item.hasBatchNo))
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.inventory_2_outlined),
+                        label: const Text('اختيار الأرقام والدفعات المتاحة'),
+                        onPressed: () async {
+                          try {
+                            final picked = await showAvailableSerialBatchPicker(
+                              context: dialogContext,
+                              api: widget.api,
+                              item: item,
+                              quantity: double.tryParse((row['qty'] as TextEditingController).text) ?? 0,
+                              warehouse: trackingWarehouse,
+                            );
+                            if (picked != null && dialogContext.mounted) {
+                              refresh(() {
+                                (row['serial_no'] as TextEditingController).text = picked['serial_no']?.toString() ?? '';
+                                (row['batch_no'] as TextEditingController).text = picked['batch_no']?.toString() ?? '';
+                              });
+                            }
+                          } catch (error) {
+                            if (dialogContext.mounted) notice(error.toString().replaceFirst('Exception: ', ''));
+                          }
+                        },
+                      ),
+                    ),
                   if ((includeRate || allowZeroQuantity) && item?.hasBatchNo == true && item?.hasExpiryDate == true)
                     TextField(controller: row['expiry_date'] as TextEditingController,
                       decoration: const InputDecoration(labelText: 'تاريخ انتهاء الدفعة (YYYY-MM-DD)')),

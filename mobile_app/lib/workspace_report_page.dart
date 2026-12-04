@@ -34,6 +34,10 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, dynamic> _values = {};
+  final TextEditingController _resultSearchController = TextEditingController();
+  String _resultSearch = '';
+  int? _sortColumnIndex;
+  bool _sortAscending = true;
   List<Map<String, dynamic>> _filters = const [];
   List<dynamic> _columns = const [];
   List<dynamic> _summary = const [];
@@ -54,6 +58,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   @override
   void dispose() {
     _generation++;
+    _resultSearchController.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -84,9 +89,35 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
              initial.contains('function('))) {
           initial = null;
         }
-        if ((initial == null || initial.toString().isEmpty) &&
-            fieldname == 'company' && widget.companies.isNotEmpty) {
-          initial = widget.companies.first.name;
+        if (initial == null || initial.toString().isEmpty) {
+          if (fieldname == 'company' && widget.companies.isNotEmpty) {
+            initial = widget.companies.first.name;
+          } else if (fieldname == 'fiscal_year' && type == 'Link') {
+            try {
+              final today = _dateText(DateTime.now());
+              final years = await widget.api.fetchDocTypeRows(
+                doctype: 'Fiscal Year',
+                fields: const ['year_start_date', 'year_end_date'],
+                filters: [
+                  ['year_start_date', '<=', today],
+                  ['year_end_date', '>=', today],
+                ],
+                orderBy: 'year_start_date desc',
+              );
+              if (years.isNotEmpty) initial = years.first['name'];
+            } catch (_) {
+              // Keep the field selectable when the site does not expose fiscal-year reads.
+            }
+          } else if (type == 'Date' &&
+              const {'to_date', 'report_date', 'posting_date'}.contains(fieldname)) {
+            initial = _dateText(DateTime.now());
+          } else if (type == 'Date' && fieldname == 'from_date') {
+            final today = DateTime.now();
+            final previousMonth = DateTime(today.year, today.month - 1, 1);
+            final lastDay = DateTime(previousMonth.year, previousMonth.month + 1, 0).day;
+            initial = _dateText(DateTime(previousMonth.year, previousMonth.month,
+                today.day < lastDay ? today.day : lastDay));
+          }
         }
         if (type == 'Check') {
           _values[fieldname] = initial == 1 || initial == true ||
@@ -161,8 +192,20 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     return negate ? !truthy : truthy;
   }
 
-  bool _isFilterVisible(Map<String, dynamic> filter) =>
-      _evaluateFilterDependency(filter['depends_on']?.toString());
+  bool _isFilterVisible(Map<String, dynamic> filter) {
+    if (filter['hidden'] == 1 || filter['hidden'] == true) return false;
+    if (filter['fieldtype']?.toString() == 'Break') return false;
+    final fieldname = _fieldname(filter);
+    if (widget.reportName == 'Accounts Receivable' &&
+        fieldname == 'customer_group' && _values['party_type']?.toString() != 'Customer') {
+      return false;
+    }
+    if (widget.reportName == 'Sales Analytics' &&
+        fieldname == 'entity' && _values['tree_type']?.toString() == 'Order Type') {
+      return false;
+    }
+    return _evaluateFilterDependency(filter['depends_on']?.toString());
+  }
 
   bool _isFilterRequired(Map<String, dynamic> filter) {
     final rule = filter['mandatory_depends_on']?.toString() ?? '';
@@ -179,19 +222,124 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   List<String> _options(Map<String, dynamic> filter) {
     final raw = filter['options'];
     if (raw is List) {
-      return raw.map((value) => value.toString()).where((value) => value.isNotEmpty).toList();
+      return raw.map((value) {
+        if (value is Map) return (value['value'] ?? value['label'] ?? '').toString();
+        return value.toString();
+      }).where((value) => value.isNotEmpty).toList();
     }
-    if (raw is String) {
+    if (raw is String && raw.contains('\n')) {
       return raw.split('\n').map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
     }
     return const [];
   }
 
+  String _optionLabel(Map<String, dynamic> filter, String option) {
+    final raw = filter['options'];
+    if (raw is List) {
+      for (final entry in raw.whereType<Map>()) {
+        if ((entry['value'] ?? entry['label'])?.toString() == option) {
+          return (entry['label'] ?? entry['value'] ?? option).toString();
+        }
+      }
+    }
+    return option;
+  }
+
   String _fieldname(Map<String, dynamic> filter) =>
       filter['fieldname']?.toString() ?? '';
 
-  String _label(Map<String, dynamic> filter) =>
-      filter['label']?.toString() ?? _fieldname(filter);
+  String _label(Map<String, dynamic> filter) {
+    var source = filter['label']?.toString() ?? _fieldname(filter);
+    if (_fieldname(filter) == 'entity' && _values['tree_type']?.toString().isNotEmpty == true) {
+      source = _values['tree_type'].toString();
+    }
+    const translations = <String, String>{
+      'Company': 'الشركة',
+      'From Date': 'من تاريخ',
+      'To Date': 'إلى تاريخ',
+      'Report Date': 'تاريخ التقرير',
+      'Posting Date': 'تاريخ الترحيل',
+      'Customer': 'العميل',
+      'Supplier': 'المورد',
+      'Customer Group': 'مجموعة العملاء',
+      'Supplier Group': 'مجموعة الموردين',
+      'Item': 'الصنف',
+      'Items': 'الأصناف',
+      'Item Group': 'مجموعة الأصناف',
+      'Warehouse': 'المستودع',
+      'Warehouses': 'المستودعات',
+      'Warehouse Type': 'نوع المستودع',
+      'Brand': 'العلامة التجارية',
+      'Brands': 'العلامات التجارية',
+      'Cost Center': 'مركز التكلفة',
+      'Project': 'المشروع',
+      'Territory': 'المنطقة',
+      'Sales Person': 'مندوب المبيعات',
+      'Sales Partner': 'شريك المبيعات',
+      'Mode of Payment': 'طريقة الدفع',
+      'Owner': 'المستخدم',
+      'Account': 'الحساب',
+      'Accounts': 'الحسابات',
+      'Party Type': 'نوع الطرف',
+      'Party': 'الطرف',
+      'Finance Book': 'دفتر الحسابات المالية',
+      'Ageing Based On': 'أساس احتساب الأعمار',
+      'Age as on': 'العمر حتى تاريخ',
+      'Ageing Range': 'نطاق الأعمار',
+      'Valuation Field Type': 'نوع حقل التقييم',
+      'Include UOM': 'تضمين وحدة القياس',
+      'Show Alternate UOM Balance': 'إظهار رصيد وحدة القياس البديلة',
+      'Show Variant Attributes': 'إظهار خصائص المتغيرات',
+      'Show Stock Ageing Data': 'إظهار بيانات أعمار المخزون',
+      'Include Zero Stock Items': 'تضمين الأصناف ذات الرصيد الصفري',
+      'Show Dimension Wise Stock': 'عرض المخزون حسب الأبعاد',
+      'Ignore Closing Balance': 'تجاهل الرصيد الختامي',
+      'Categorize by': 'تصنيف حسب',
+      'Tree Type': 'نوع الشجرة',
+      'Period': 'الفترة',
+      'Based On': 'بناءً على',
+      'Group By': 'تجميع حسب',
+      'Fiscal Year': 'السنة المالية',
+      'Entity': 'العنصر',
+      'Value Or Qty': 'القيمة أو الكمية',
+      'Document Type': 'نوع المستند',
+      'Status': 'الحالة',
+      'Group by Sales Order': 'تجميع حسب أمر البيع',
+      'Group by Item': 'تجميع حسب الصنف',
+      'Show Ledger View': 'عرض دفتر الأستاذ',
+    };
+    return translations[source] ?? source;
+  }
+
+  String get _displayReportTitle {
+    const titles = <String, String>{
+      'Sales Register': 'سجل المبيعات',
+      'Sales Analytics': 'تحليل المبيعات',
+      'Sales Order Analysis': 'تحليل أوامر البيع',
+      'Sales Order Trends': 'اتجاهات أوامر البيع',
+      'Sales Invoice Trends': 'اتجاهات فواتير المبيعات',
+      'Item-wise Sales Register': 'سجل المبيعات حسب الصنف',
+      'Purchase Register': 'سجل المشتريات',
+      'Purchase Analytics': 'تحليل المشتريات',
+      'Purchase Order Analysis': 'تحليل أوامر الشراء',
+      'Purchase Order Trends': 'اتجاهات أوامر الشراء',
+      'Purchase Invoice Trends': 'اتجاهات فواتير المشتريات',
+      'Procurement Tracker': 'متابعة التوريد',
+      'Stock Balance': 'رصيد المخزون',
+      'Stock Ledger': 'دفتر حركة المخزون',
+      'Stock Analytics': 'تحليل المخزون',
+      'Stock Ageing': 'أعمار المخزون',
+      'Warehouse Wise Stock Balance': 'أرصدة المخزون حسب المستودع',
+      'Item Shortage Report': 'تقرير نقص الأصناف',
+      'Accounts Receivable': 'الذمم المدينة',
+      'Accounts Payable': 'الذمم الدائنة',
+      'General Ledger': 'دفتر الأستاذ العام',
+      'Trial Balance': 'ميزان المراجعة',
+      'Gross Profit': 'إجمالي الربح',
+      'Profitability Analysis': 'تحليل الربحية',
+    };
+    return titles[widget.reportName] ?? widget.reportName;
+  }
 
   String _dateText(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -215,7 +363,25 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       value += ' ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00';
     }
     _controllers[fieldname]?.text = value;
-    setState(() => _values[fieldname] = value);
+    _setFilterValue(fieldname, value);
+  }
+
+  List<List<dynamic>> _reportLinkFilters(String target) {
+    final filters = <List<dynamic>>[];
+    final company = _values['company']?.toString().trim() ?? '';
+    if (company.isNotEmpty && const {'Warehouse', 'Cost Center', 'Account', 'Project'}.contains(target)) {
+      filters.add(['company', '=', company]);
+    }
+    if (target == 'Warehouse') {
+      final warehouseType = _values['warehouse_type']?.toString().trim() ?? '';
+      if (warehouseType.isNotEmpty) filters.add(['warehouse_type', '=', warehouseType]);
+    }
+    if (target == 'Item' && widget.reportName == 'Stock Balance') {
+      filters.add(['is_stock_item', '=', 1]);
+      final itemGroup = _values['item_group']?.toString().trim() ?? '';
+      if (itemGroup.isNotEmpty) filters.add(['item_group', '=', itemGroup]);
+    }
+    return filters;
   }
 
   Future<String?> _pickLinkValue(String target) async {
@@ -242,6 +408,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
           fields: displayFields,
           search: query.text.trim(),
           searchFields: displayFields,
+          filters: _reportLinkFilters(target),
         );
       } catch (exception) {
         error = exception.toString().replaceFirst('Exception: ', '');
@@ -318,6 +485,171 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     return selected;
   }
 
+
+  Future<List<String>?> _pickLinkValues(
+    String target, {
+    List<String> selectedValues = const [],
+  }) async {
+    if (target.trim().isEmpty) return null;
+    final query = TextEditingController();
+    var selected = <String>{...selectedValues};
+    var rows = <Map<String, dynamic>>[];
+    var displayFields = <String>[];
+    var loading = false;
+    var dialogOpen = true;
+    var initialSearchStarted = false;
+    String? error;
+
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) {
+          Future<void> search() async {
+            refresh(() { loading = true; error = null; });
+            try {
+              final meta = await widget.api.fetchDocTypeMeta(target);
+              final fields = (meta['fields'] as List? ?? const []).whereType<Map>();
+              displayFields = fields.where((field) =>
+                field['fieldname'] is String &&
+                (field['in_list_view'] == 1 || field['reqd'] == 1))
+                .map((field) => field['fieldname'].toString())
+                .where((field) => field != 'name').take(4).toList();
+              rows = await widget.api.fetchDocTypeRows(
+                doctype: target,
+                fields: displayFields,
+                search: query.text.trim(),
+                searchFields: displayFields,
+                filters: _reportLinkFilters(target),
+              );
+            } catch (exception) {
+              error = exception.toString().replaceFirst('Exception: ', '');
+            }
+            if (dialogOpen && mounted) refresh(() => loading = false);
+          }
+
+          if (!initialSearchStarted) {
+            initialSearchStarted = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (dialogOpen && mounted) search();
+            });
+          }
+          return AlertDialog(
+            title: Text('اختيار من $target'),
+            content: SizedBox(
+              width: 520,
+              height: 440,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: query,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => search(),
+                    decoration: InputDecoration(
+                      labelText: 'ابحث في $target',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(
+                        onPressed: loading ? null : search,
+                        icon: const Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                  if (loading) const LinearProgressIndicator(),
+                  if (error != null) Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('المحدد: ' + selected.length.toString()),
+                  ),
+                  Expanded(
+                    child: rows.isEmpty && !loading
+                      ? const Center(child: Text('لا توجد سجلات مطابقة.'))
+                      : ListView.builder(
+                          itemCount: rows.length,
+                          itemBuilder: (_, index) {
+                            final row = rows[index];
+                            final name = row['name']?.toString() ?? '';
+                            if (name.isEmpty) return const SizedBox.shrink();
+                            final subtitle = displayFields
+                              .where((field) => row[field] != null)
+                              .map((field) => row[field].toString()).join(' • ');
+                            return CheckboxListTile(
+                              value: selected.contains(name),
+                              title: Text(name),
+                              subtitle: subtitle.isEmpty ? null : Text(subtitle),
+                              onChanged: (checked) => refresh(() {
+                                if (checked == true) { selected.add(name); }
+                                else { selected.remove(name); }
+                              }),
+                            );
+                          },
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () { dialogOpen = false; Navigator.pop(dialogContext); },
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  dialogOpen = false;
+                  Navigator.pop(dialogContext, selected.toList()..sort());
+                },
+                child: const Text('اعتماد الاختيار'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    dialogOpen = false;
+    query.dispose();
+    return result;
+  }
+
+
+  void _setFilterValue(String fieldname, dynamic value) {
+    setState(() {
+      _values[fieldname] = value;
+      if (fieldname == 'tree_type' &&
+          const {'Sales Analytics', 'Purchase Analytics'}.contains(widget.reportName)) {
+        _values['entity'] = <String>[];
+      }
+      if (widget.reportName == 'Sales Order Analysis' &&
+          const {'from_date', 'to_date'}.contains(fieldname)) {
+        _values['sales_order'] = <String>[];
+      }
+      if (fieldname == 'group_by_so' && value == true) {
+        _values['group_by_item'] = false;
+      }
+      if (fieldname == 'group_by_item' && value == true) {
+        _values['group_by_so'] = false;
+      }
+      if (widget.reportName == 'Stock Ledger' && fieldname == 'batch_no') {
+        _values['segregate_serial_batch_bundle'] =
+            value != null && value.toString().trim().isNotEmpty;
+      }
+      if (widget.reportName == 'General Ledger' && fieldname == 'voucher_no' &&
+          value != null && value.toString().trim().isNotEmpty) {
+        _values['categorize_by'] = 'Categorize by Voucher (Consolidated)';
+      }
+      if (fieldname == 'party_type' &&
+          const {'General Ledger', 'Accounts Receivable'}.contains(widget.reportName)) {
+        _values['party'] = <String>[];
+        if (widget.reportName == 'General Ledger') {
+          _values['party_name'] = '';
+          _values['tax_id'] = '';
+          _controllers['party_name']?.clear();
+          _controllers['tax_id']?.clear();
+        }
+      }
+    });
+  }
+
   Widget _buildFilter(Map<String, dynamic> filter) {
     final fieldname = _fieldname(filter);
     if (fieldname.isEmpty) return const SizedBox.shrink();
@@ -331,28 +663,77 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         contentPadding: EdgeInsets.zero,
         title: Text(label),
         value: _values[fieldname] == true,
-        onChanged: readOnlyNow ? null : (value) => setState(() => _values[fieldname] = value ?? false),
+        onChanged: readOnlyNow ? null : (value) => _setFilterValue(fieldname, value ?? false),
       );
     }
 
-    if (type == 'MultiSelectList' && _options(filter).isNotEmpty) {
-      final selected = (_values[fieldname] as List? ?? const []).map((value) => value.toString()).toSet();
+    if (type == 'MultiSelectList') {
+      final staticOptions = _options(filter);
+      final selected = (_values[fieldname] as List? ?? const [])
+          .map((value) => value.toString()).toSet();
+      if (staticOptions.isNotEmpty) {
+        return InputDecorator(
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final option in staticOptions)
+                FilterChip(
+                  label: Text(_optionLabel(filter, option)),
+                  selected: selected.contains(option),
+                  onSelected: readOnlyNow ? null : (checked) {
+                    final next = Set<String>.from(selected);
+                    if (checked) { next.add(option); } else { next.remove(option); }
+                    _setFilterValue(fieldname, next.toList());
+                  },
+                ),
+            ],
+          ),
+        );
+      }
+      final rawTarget = filter['options']?.toString() ?? '';
+      var linkTarget = _values.containsKey(rawTarget)
+          ? _values[rawTarget]?.toString() ?? ''
+          : rawTarget;
+      // Sales and Purchase Analytics use the selected tree_type as the
+      // dynamic entity DocType while their get_data callback remains server JS.
+      if (linkTarget.isEmpty && fieldname == 'entity') {
+        final treeType = _values['tree_type']?.toString() ?? '';
+        if (const {
+          'Customer Group', 'Customer', 'Item Group', 'Item', 'Territory',
+          'Supplier Group', 'Supplier',
+        }.contains(treeType)) {
+          linkTarget = treeType;
+        }
+      }
       return InputDecorator(
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          helperText: linkTarget.isEmpty ? 'حدد نوع السجل أولاً' : null,
+        ),
         child: Wrap(
           spacing: 6,
-          runSpacing: 4,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final option in _options(filter))
-              FilterChip(
-                label: Text(option),
-                selected: selected.contains(option),
-                onSelected: readOnlyNow ? null : (checked) => setState(() {
-                  final next = Set<String>.from(selected);
-                  if (checked) { next.add(option); } else { next.remove(option); }
-                  _values[fieldname] = next.toList();
-                }),
+            for (final value in selected)
+              InputChip(
+                label: Text(value),
+                onDeleted: readOnlyNow ? null : () {
+                  final next = Set<String>.from(selected)..remove(value);
+                  _setFilterValue(fieldname, next.toList());
+                },
               ),
+            OutlinedButton.icon(
+              onPressed: readOnlyNow || linkTarget.isEmpty ? null : () async {
+                final values = await _pickLinkValues(linkTarget, selectedValues: selected.toList());
+                if (values != null && mounted) _setFilterValue(fieldname, values);
+              },
+              icon: const Icon(Icons.search),
+              label: Text(selected.isEmpty ? 'اختيار سجلات' : 'تعديل الاختيار'),
+            ),
           ],
         ),
       );
@@ -367,12 +748,12 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         decoration: InputDecoration(labelText: label),
         items: options.map((option) => DropdownMenuItem(
           value: option,
-          child: Text(option),
+          child: Text(_optionLabel(filter, option)),
         )).toList(),
         validator: requiredField
             ? (value) => value == null || value.isEmpty ? 'هذا الحقل مطلوب' : null
             : null,
-        onChanged: readOnlyNow ? null : (value) => setState(() => _values[fieldname] = value ?? ''),
+        onChanged: readOnlyNow ? null : (value) => _setFilterValue(fieldname, value ?? ''),
       );
     }
 
@@ -414,7 +795,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
               final selected = await _pickLinkValue(linkTarget);
               if (selected != null && mounted) {
                 _controllers[fieldname]?.text = selected;
-                setState(() => _values[fieldname] = selected);
+                _setFilterValue(fieldname, selected);
               }
             } finally {
               if (mounted) setState(() => _linkSearchLoading = false);
@@ -428,7 +809,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       validator: requiredField
           ? (value) => value == null || value.trim().isEmpty ? 'هذا الحقل مطلوب' : null
           : null,
-      onChanged: (value) => setState(() => _values[fieldname] = value),
+      onChanged: (value) => _setFilterValue(fieldname, value),
     );
   }
 
@@ -454,17 +835,24 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     for (final filter in _filters.where(_isFilterVisible)) {
       final fieldname = _fieldname(filter);
       final requiredField = _isFilterRequired(filter);
-      if (requiredField && filter['fieldtype']?.toString() == 'Check' &&
-          _values[fieldname] != true) {
+      final type = filter['fieldtype']?.toString() ?? '';
+      if (requiredField && type == 'Check' && _values[fieldname] != true) {
         setState(() => _error = 'الحقل ${_label(filter)} مطلوب.');
+        return;
+      }
+      if (requiredField && type == 'MultiSelectList' &&
+          (_values[fieldname] as List? ?? const []).isEmpty) {
+        setState(() => _error = 'اختر قيمة واحدة على الأقل في ${_label(filter)}.');
         return;
       }
     }
     final generation = ++_generation;
     final filters = <String, dynamic>{};
-    for (final filter in _filters.where(_isFilterVisible)) {
+    for (final filter in _filters) {
       final fieldname = _fieldname(filter);
-      if (fieldname.isEmpty) continue;
+      if (fieldname.isEmpty || filter['fieldtype']?.toString() == 'Break') continue;
+      final explicitlyHidden = filter['hidden'] == 1 || filter['hidden'] == true;
+      if (!_isFilterVisible(filter) && !explicitlyHidden) continue;
       final value = _normalizedFilterValue(filter);
       if (value != null) filters[fieldname] = value;
     }
@@ -589,7 +977,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
-                pw.Text(widget.reportName, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                pw.Text(_displayReportTitle, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
                 pw.SizedBox(height: 10),
                 ..._rows.asMap().entries.map((entry) {
                   final values = <String>[];
@@ -630,6 +1018,31 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     }
   }
 
+  List<Map<String, dynamic>> _visibleRows() {
+    final query = _resultSearch.trim().toLowerCase();
+    final rows = _rows.where((row) {
+      if (query.isEmpty) return true;
+      return _columns.asMap().entries.any((entry) {
+        final value = row[_columnKey(entry.value, entry.key)];
+        return value != null && value.toString().toLowerCase().contains(query);
+      });
+    }).toList(growable: false);
+    final sortIndex = _sortColumnIndex;
+    if (sortIndex == null || sortIndex < 0 || sortIndex >= _columns.length) return rows;
+    final key = _columnKey(_columns[sortIndex], sortIndex);
+    return rows.toList()..sort((left, right) {
+      final a = left[key];
+      final b = right[key];
+      final aNumber = num.tryParse(a?.toString() ?? '');
+      final bNumber = num.tryParse(b?.toString() ?? '');
+      final comparison = aNumber != null && bNumber != null
+          ? aNumber.compareTo(bNumber)
+          : (a?.toString() ?? '').toLowerCase().compareTo(
+              (b?.toString() ?? '').toLowerCase());
+      return _sortAscending ? comparison : -comparison;
+    });
+  }
+
   String _columnKey(dynamic column, int index) {
     if (column is Map) {
       return (column['fieldname'] ?? column['label'] ?? 'column_$index').toString();
@@ -646,9 +1059,10 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleRows = _visibleRows();
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.reportName),
+        title: Text(_displayReportTitle),
         actions: [
           IconButton(
             tooltip: 'تحديث تعريف التقرير',
@@ -662,6 +1076,35 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Card(
+                  elevation: 0,
+                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .42),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          child: const Icon(Icons.assessment_outlined),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_displayReportTitle,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 3),
+                              Text('تقرير ERPNext الأصلي • تُنفذ الفلاتر والصلاحيات على الخادم',
+                                style: Theme.of(context).textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (_error != null)
                   Card(
                     child: ListTile(
@@ -671,20 +1114,41 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                     ),
                   ),
                 if (_filters.isNotEmpty)
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        for (final filter in _filters.where(_isFilterVisible)) _buildFilter(filter),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.tune),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text('معايير التقرير',
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                                Text(_filters.where(_isFilterVisible).length.toString() + ' فلتر',
+                                  style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            for (final filter in _filters.where(_isFilterVisible))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _buildFilter(filter),
+                              ),
+                            const SizedBox(height: 4),
+                            FilledButton.icon(
                           onPressed: _running ? null : _runReport,
                           icon: _running
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.play_arrow),
                           label: const Text('تشغيل التقرير'),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   )
                 else ...[
@@ -737,23 +1201,71 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                 ],
                 if (_rows.isNotEmpty) ...[
                   const SizedBox(height: 16),
+                  Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.table_chart_outlined),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('نتائج التقرير',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                          Text(visibleRows.length.toString() + ' / ' + _rows.length.toString(),
+                            style: Theme.of(context).textTheme.labelLarge),
+                        ],
+                      ),
+                    ),
+                  ),
                   Row(
                     children: [
-                      Expanded(child: Text('النتائج: ${_rows.length}', style: Theme.of(context).textTheme.titleMedium)),
+                      const Spacer(),
                       IconButton(tooltip: 'نسخ CSV', onPressed: _copyReportCsv, icon: const Icon(Icons.copy_all)),
                       IconButton(tooltip: 'Excel', onPressed: _shareReportXlsx, icon: const Icon(Icons.table_view_outlined)),
                       IconButton(tooltip: 'PDF', onPressed: _shareReportPdf, icon: const Icon(Icons.picture_as_pdf_outlined)),
                     ],
                   ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextField(
+                      controller: _resultSearchController,
+                      onChanged: (value) => setState(() => _resultSearch = value),
+                      decoration: InputDecoration(
+                        labelText: 'بحث داخل نتائج التقرير',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _resultSearch.isEmpty ? null : IconButton(
+                          tooltip: 'مسح البحث',
+                          onPressed: () {
+                            _resultSearchController.clear();
+                            setState(() => _resultSearch = '');
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (visibleRows.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('لا توجد صفوف تطابق البحث الحالي. التصدير يحتفظ بكامل نتائج الخادم.'),
+                    ),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
+                      sortColumnIndex: _sortColumnIndex,
+                      sortAscending: _sortAscending,
                       columns: [
                         for (var index = 0; index < _columns.length; index++)
-                          DataColumn(label: Text(_columnLabel(_columns[index], index))),
+                          DataColumn(
+                            label: Text(_columnLabel(_columns[index], index)),
+                            onSort: (columnIndex, ascending) => setState(() {
+                              _sortColumnIndex = columnIndex;
+                              _sortAscending = ascending;
+                            }),
+                          ),
                       ],
                       rows: [
-                        for (final row in _rows)
+                        for (final row in visibleRows)
                           DataRow(cells: [
                             for (var index = 0; index < _columns.length; index++)
                               DataCell(ConstrainedBox(
@@ -794,13 +1306,59 @@ class _ReportChartPanel extends StatelessWidget {
       return _ReportChartSeries(row['name']?.toString() ?? '', values);
     }).where((series) => series.values.isNotEmpty).toList();
     final type = (chart['type'] ?? chart['chart_type'] ?? '').toString().toLowerCase();
-    final supported = const {'bar', 'line', 'pie', 'donut'}.contains(type);
+    final supported = const {'bar', 'line', 'pie', 'donut', 'percentage'}.contains(type);
     if (!supported || labels.isEmpty || datasets.isEmpty) {
       return Card(
         child: ListTile(
           leading: const Icon(Icons.insert_chart_outlined),
           title: Text(chart['title']?.toString() ?? 'مخطط التقرير'),
           subtitle: const Text('نوع المخطط أو بياناته لا يدعمان العرض الأصلي حالياً.'),
+        ),
+      );
+    }
+    if (type == 'percentage' && labels.isNotEmpty && datasets.isNotEmpty) {
+      final sections = <Widget>[];
+      for (final series in datasets) {
+        final values = List<double>.generate(
+          labels.length,
+          (index) => index < series.values.length ? series.values[index] : 0,
+        );
+        final total = values.fold<double>(0, (sum, value) => sum + value.abs());
+        sections.add(Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(series.name.isEmpty ? 'النسب' : series.name,
+              style: Theme.of(context).textTheme.titleSmall),
+        ));
+        for (var index = 0; index < labels.length; index++) {
+          final value = values[index];
+          final share = total == 0 ? 0.0 : value.abs() / total;
+          sections.add(Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(labels[index])),
+                  Text('${(share * 100).toStringAsFixed(1)}% • ${value.toStringAsFixed(2)}'),
+                ]),
+                const SizedBox(height: 4),
+                LinearProgressIndicator(value: share),
+              ],
+            ),
+          ));
+        }
+      }
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(chart['title']?.toString() ?? 'مخطط النسب',
+                  style: Theme.of(context).textTheme.titleMedium),
+              ...sections,
+            ],
+          ),
         ),
       );
     }

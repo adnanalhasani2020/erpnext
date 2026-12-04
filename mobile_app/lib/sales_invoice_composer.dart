@@ -753,10 +753,10 @@ class _SalesInvoiceComposerState extends State<SalesInvoiceComposer> {
           if (_updateStock && (line.item?.hasSerialNo == true || line.item?.hasBatchNo == true)) ...[
             const SizedBox(height: 10),
             if (line.item?.hasSerialNo == true)
-              TextFormField(controller: line.serialNumbers, enabled: !_saving && _pendingDraft == null && line.needsTrackingSelection, minLines: 2, maxLines: 5,
+              TextFormField(controller: line.serialNumbers, readOnly: true, enabled: !_saving && _pendingDraft == null && line.needsTrackingSelection, minLines: 2, maxLines: 5,
                 decoration: const InputDecoration(labelText: 'الأرقام التسلسلية', helperText: 'رقم مستقل لكل وحدة، افصل بينها بسطر جديد أو فاصلة.')),
             if (line.item?.hasBatchNo == true)
-              TextFormField(controller: line.batchNumber, enabled: !_saving && _pendingDraft == null && line.needsTrackingSelection,
+              TextFormField(controller: line.batchNumber, readOnly: true, enabled: !_saving && _pendingDraft == null && line.needsTrackingSelection,
                 decoration: const InputDecoration(labelText: 'رقم الدفعة', helperText: 'لأكثر من دفعة، قسّم الكمية إلى بنود منفصلة.')),
           ],
           if (_updateStock && line.item?.isStockItem == true &&

@@ -21,8 +21,13 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
         if (message is! core.Map<String, dynamic>) {
           throw const FormatException('استجابة مساحات العمل غير متوقعة.');
         }
-        final pages = message['pages'] ?? message['workspace_pages'];
-        if (pages is! List) {
+        final rawPages = message['pages'] ?? message['workspace_pages'];
+        final pages = rawPages is List
+            ? rawPages
+            : rawPages is core.Map<String, dynamic> && rawPages['pages'] is List
+                ? rawPages['pages'] as List
+                : null;
+        if (pages == null) {
           throw const FormatException('قائمة مساحات العمل غير متاحة في استجابة الخادم.');
         }
         workspaceMessage = <String, dynamic>{...message, 'pages': pages};
@@ -59,7 +64,62 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
             document['doctype'] != 'Workspace' || document['name'] != name) {
           return core.Map<String, dynamic>.from(row);
         }
-        return core.Map<String, dynamic>.from(document);
+        final merged = <String, dynamic>{...row, ...document};
+        // Frappe v16 returns module-keyed sidebars separately from workspace
+        // pages. They are not fields on the Workspace DocType, so attach the
+        // matching shell's permission-filtered items before returning.
+        final moduleSidebars = workspaceMessage?['module_sidebars'];
+        if (moduleSidebars is core.Map) {
+          final workspaceModule = (document['module'] ?? row['module'] ?? '').toString();
+          final workspaceName = name;
+          final workspaceTitle = (document['title'] ?? row['title'] ?? '').toString();
+          core.Map<String, dynamic>? sidebar;
+          for (final key in [workspaceName, workspaceTitle]) {
+            final candidate = moduleSidebars[key];
+            if (candidate is core.Map<String, dynamic> && candidate['items'] is List) {
+              sidebar = candidate;
+              break;
+            }
+          }
+          if (sidebar == null) {
+            for (final candidate in moduleSidebars.values) {
+              if (candidate is core.Map<String, dynamic> &&
+                  candidate['module']?.toString() == workspaceModule &&
+                  (candidate['name']?.toString() == workspaceName ||
+                   candidate['label']?.toString() == workspaceTitle) &&
+                  candidate['items'] is List) {
+                sidebar = candidate;
+                break;
+              }
+            }
+          }
+          final hasWorkspaceSpecificSidebar =
+              merged['sidebar_items'] is List &&
+              (merged['sidebar_items'] as List).isNotEmpty;
+          const moduleHomeWorkspaceNames = <String, String>{
+            'Accounts': 'Accounting',
+          };
+          final moduleHomeName = moduleHomeWorkspaceNames[workspaceModule] ?? workspaceModule;
+          final isModuleHomeWorkspace =
+              workspaceName == moduleHomeName || workspaceTitle == moduleHomeName;
+          if (sidebar == null && !hasWorkspaceSpecificSidebar && isModuleHomeWorkspace) {
+            for (final candidate in moduleSidebars.values) {
+              if (candidate is core.Map<String, dynamic> &&
+                  candidate['module']?.toString() == workspaceModule &&
+                  candidate['items'] is List) {
+                sidebar = candidate;
+                break;
+              }
+            }
+          }
+          if (sidebar != null) merged['sidebar_items'] = sidebar['items'];
+        }
+        // Older Desk payloads may provide sidebar rows directly on the page.
+        final summarySidebar = row['sidebar_items'];
+        if (summarySidebar is List && summarySidebar.isNotEmpty) {
+          merged['sidebar_items'] = summarySidebar;
+        }
+        return merged;
       } catch (_) {
         return core.Map<String, dynamic>.from(row);
       }
@@ -603,8 +663,9 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
   /// Only stored static filter tuples are accepted; no server JavaScript runs
   /// in Flutter.
   Future<List<core.Map<String, dynamic>>> fetchWorkspaceQuickListRows(
-    core.Map<String, dynamic> quickList,
-  ) async {
+    core.Map<String, dynamic> quickList, {
+    String search = '',
+  }) async {
     final doctype = quickList['document_type']?.toString().trim() ?? '';
     if (doctype.isEmpty) throw const FormatException('نوع مستند القائمة السريعة غير محدد.');
     final meta = await fetchDocTypeMeta(doctype);
@@ -647,6 +708,8 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
       doctype: doctype,
       fields: fields.toSet().toList(),
       filters: filters,
+      search: search,
+      searchFields: fields.where((field) => field != 'modified').toList(growable: false),
       start: 0,
       orderBy: 'creation desc',
     );

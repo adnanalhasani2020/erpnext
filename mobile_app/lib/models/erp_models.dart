@@ -21,18 +21,35 @@ class ErpInvoiceLine {
   }
 }
 class ErpSupplier {
-  const ErpSupplier({required this.id, required this.name, this.group, this.type});
+  const ErpSupplier({
+    required this.id,
+    required this.name,
+    this.group,
+    this.type,
+    this.country,
+    this.mobile,
+    this.email,
+    this.taxId,
+  });
   final String id;
   final String name;
   final String? group;
   final String? type;
+  final String? country;
+  final String? mobile;
+  final String? email;
+  final String? taxId;
   factory ErpSupplier.fromJson(Map<String, dynamic> json) {
     final id = json['name'];
     final name = json['supplier_name'];
     if (id is! String || id.isEmpty || name is! String || name.isEmpty) throw const FormatException('بيانات المورد الأساسية ناقصة.');
     return ErpSupplier(id: id, name: name,
       group: json['supplier_group'] is String ? json['supplier_group'] as String : null,
-      type: json['supplier_type'] is String ? json['supplier_type'] as String : null);
+      type: json['supplier_type'] is String ? json['supplier_type'] as String : null,
+      country: json['country'] is String ? json['country'] as String : null,
+      mobile: json['mobile_no'] is String ? json['mobile_no'] as String : null,
+      email: json['email_id'] is String ? json['email_id'] as String : null,
+      taxId: json['tax_id'] is String ? json['tax_id'] as String : null);
   }
 }
 
@@ -69,12 +86,28 @@ class ErpPurchaseInvoice {
   }
 }
 class ErpCustomer {
-  const ErpCustomer({required this.id, required this.name, this.type, this.group, this.territory});
+  const ErpCustomer({
+    required this.id,
+    required this.name,
+    this.type,
+    this.group,
+    this.territory,
+    this.mobile,
+    this.email,
+    this.currency,
+    this.priceList,
+    this.taxId,
+  });
   final String id;
   final String name;
   final String? type;
   final String? group;
   final String? territory;
+  final String? mobile;
+  final String? email;
+  final String? currency;
+  final String? priceList;
+  final String? taxId;
   factory ErpCustomer.fromJson(Map<String, dynamic> json) {
     final id = json['name'];
     final name = json['customer_name'];
@@ -84,7 +117,12 @@ class ErpCustomer {
     return ErpCustomer(id: id, name: name,
       type: json['customer_type'] is String ? json['customer_type'] as String : null,
       group: json['customer_group'] is String ? json['customer_group'] as String : null,
-      territory: json['territory'] is String ? json['territory'] as String : null);
+      territory: json['territory'] is String ? json['territory'] as String : null,
+      mobile: json['mobile_no'] is String ? json['mobile_no'] as String : null,
+      email: json['email_id'] is String ? json['email_id'] as String : null,
+      currency: json['default_currency'] is String ? json['default_currency'] as String : null,
+      priceList: json['default_price_list'] is String ? json['default_price_list'] as String : null,
+      taxId: json['tax_id'] is String ? json['tax_id'] as String : null);
   }
 }
 

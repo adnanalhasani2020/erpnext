@@ -475,7 +475,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                       ? const TextInputType.numberWithOptions(decimal: true)
                       : type == 'Email' ? TextInputType.emailAddress
                       : type == 'Phone' ? TextInputType.phone : TextInputType.text,
-                    readOnly: isDate || isDateTime,
+                    readOnly: isDate || isDateTime || isLink || isDynamicLink,
                     decoration: InputDecoration(
                       labelText: label,
                       helperText: canPickLink ? 'اختر سجلاً موجوداً في ERPNext' : isDynamicLink ? 'حدد نوع المرجع أولاً' : field['reqd'] == 1 ? 'حقل إلزامي' : null,
@@ -860,7 +860,8 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                       refresh(() {});
                     },
                     keyboardType: keyboard,
-                    readOnly: isDate || isDateTime || isTime || isAttachment || readOnlyNow,
+                    enabled: !readOnlyNow && !(isDynamicLink && dynamicLinkTarget.trim().isEmpty),
+                    readOnly: isDate || isDateTime || isTime || isAttachment || isLink || isDynamicLink || readOnlyNow,
                     obscureText: type == 'Password',
                     autocorrect: type != 'Password',
                     enableSuggestions: type != 'Password',
@@ -1486,7 +1487,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
       keyboardType: const {'Int','Float','Currency','Percent'}.contains(type)
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
-      readOnly: isDate || isDateTime,
+      readOnly: isDate || isDateTime || isLink,
       decoration: InputDecoration(
         labelText: label,
         isDense: true,
