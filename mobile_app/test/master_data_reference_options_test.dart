@@ -75,9 +75,9 @@ void main() {
       expect(filters, isNotEmpty);
       final sample = switch (doctype) {
         'Brand' => {'name': 'Acme'},
-        'Manufacturer' => {'name': 'MFG-1', 'manufacturer_name': 'Maker'},
+        'Manufacturer' => {'name': 'MFG-1', 'short_name': 'Maker', 'full_name': 'Maker Full Name'},
         'BOM' => {'name': 'BOM-1', 'item': 'ITEM-1', 'is_active': 1, 'is_default': 1},
-        'Quality Inspection Template' => {'name': 'QIT-1', 'item_code': 'ITEM-1', 'quality_inspection_template_name': 'Incoming'},
+        'Quality Inspection Template' => {'name': 'QIT-1', 'quality_inspection_template_name': 'Incoming'},
         'Cost Center' => {'name': 'CC-1', 'cost_center_name': 'Operations', 'company': 'Company A'},
         'Project' => {'name': 'PROJ-1', 'project_name': 'Expansion', 'company': 'Company A', 'status': 'Open'},
         'Department' => {'name': 'Operations - A', 'department_name': 'Operations', 'company': 'Company A', 'is_group': 0},
