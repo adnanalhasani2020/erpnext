@@ -99,6 +99,108 @@ class _PromotionalSchemesPageState extends State<PromotionalSchemesPage> {
     }
   }
 
+  Future<String?> _chooseSchemeReference({
+    required String doctype,
+    required String label,
+    String? current,
+  }) async {
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchMasterDataRows(
+              doctype: doctype,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((row) {
+                if (row['disabled'] == 1 || row['disabled'] == true) return false;
+                if (doctype == 'Currency' && (row['enabled'] == 0 || row['enabled'] == false)) return false;
+                return true;
+              }).toList(growable: false);
+              if (more) {
+                final known = results.map((row) => row['name']).toSet();
+                results.addAll(eligible.where((row) => !known.contains(row['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == FrappeApi.pageSize;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار $label', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل النتائج'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد نتائج مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final row = results[index];
+                          final id = row['name']?.toString() ?? '';
+                          final display = (row['currency_name'] ?? row['item_name'] ??
+                            row['item_group_name'] ?? id).toString();
+                          return ListTile(
+                            title: Text(display),
+                            subtitle: Text(id),
+                            trailing: current == id ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل نتائج إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<core.Map<String, dynamic>?> _showEditor({core.Map<String, dynamic>? existing}) async {
     final formKey = GlobalKey<FormState>();
     final name = TextEditingController(text: existing?['name']?.toString() ?? '');
@@ -157,7 +259,16 @@ class _PromotionalSchemesPageState extends State<PromotionalSchemesPage> {
                         items: _companies.map((row) => DropdownMenuItem(value: row.name, child: Text(row.name))).toList(),
                         onChanged: (v) { if (v != null) refresh(() { company = v; final currencies = _companies.where((row) => row.name == v).map((row) => row.defaultCurrency ?? '').toList(); if (currencies.isNotEmpty) currency.text = currencies.first; }); },
                       ),
-                      TextFormField(controller: currency, decoration: const InputDecoration(labelText: 'العملة (مثال: YER)'), validator: (v) => v == null || v.trim().isEmpty ? 'العملة مطلوبة' : null),
+                      TextFormField(
+              controller: currency,
+              readOnly: true,
+              decoration: const InputDecoration(labelText: 'العملة', suffixIcon: Icon(Icons.search)),
+              onTap: () async {
+                final value = await _chooseSchemeReference(doctype: 'Currency', label: 'العملة', current: currency.text);
+                if (value != null) refresh(() => currency.text = value);
+              },
+              validator: (v) => v == null || v.trim().isEmpty ? 'اختر العملة' : null,
+            ),
                       DropdownButtonFormField<String>(
                         initialValue: applyOn,
                         decoration: const InputDecoration(labelText: 'ينطبق على'),
@@ -169,7 +280,17 @@ class _PromotionalSchemesPageState extends State<PromotionalSchemesPage> {
                         ],
                         onChanged: (v) { if (v != null) refresh(() { applyOn = v; if (v == 'Transaction') target.clear(); }); },
                       ),
-                      if (applyOn != 'Transaction') TextFormField(controller: target, decoration: InputDecoration(labelText: applyOn == 'Item Code' ? 'رمز الصنف' : applyOn == 'Item Group' ? 'مجموعة الأصناف' : 'العلامة التجارية'), validator: (v) => applyOn != 'Transaction' && (v == null || v.trim().isEmpty) ? 'قيمة النطاق مطلوبة' : null),
+                      if (applyOn != 'Transaction') TextFormField(
+              controller: target,
+              readOnly: true,
+              decoration: InputDecoration(labelText: applyOn == 'Item Code' ? 'الصنف' : applyOn == 'Item Group' ? 'مجموعة الأصناف' : 'العلامة التجارية', suffixIcon: const Icon(Icons.search)),
+              onTap: () async {
+                final doctype = applyOn == 'Item Code' ? 'Item' : applyOn == 'Item Group' ? 'Item Group' : 'Brand';
+                final value = await _chooseSchemeReference(doctype: doctype, label: 'قيمة نطاق المخطط', current: target.text);
+                if (value != null) refresh(() => target.text = value);
+              },
+              validator: (v) => applyOn != 'Transaction' && (v == null || v.trim().isEmpty) ? 'اختر قيمة النطاق من ERPNext' : null,
+            ),
                       TextFormField(controller: from, decoration: const InputDecoration(labelText: 'ساري من YYYY-MM-DD'), validator: (v) => v == null || v.trim().isEmpty ? 'تاريخ البداية مطلوب' : null),
                       TextFormField(controller: until, decoration: const InputDecoration(labelText: 'ساري حتى YYYY-MM-DD (اختياري)')),
                       SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('شروط مختلطة عبر الأصناف المحددة'), value: mixed, onChanged: (v) => refresh(() => mixed = v)),
@@ -250,7 +371,16 @@ class _PromotionalSchemesPageState extends State<PromotionalSchemesPage> {
                                 Expanded(child: _numField(slab.maxAmount, 'أعلى مبلغ')),
                               ]),
                               CheckboxListTile(contentPadding: EdgeInsets.zero, title: const Text('نفس الصنف المشترى مجاني'), value: slab.sameItem, onChanged: (v) => refresh(() => slab.sameItem = v ?? false)),
-                              if (!slab.sameItem) TextFormField(controller: slab.freeItem, decoration: const InputDecoration(labelText: 'رمز الصنف المجاني'), validator: (v) => !slab.sameItem && (v == null || v.trim().isEmpty) ? 'حدد الصنف المجاني' : null),
+                              if (!slab.sameItem) TextFormField(
+                        controller: slab.freeItem,
+                        readOnly: true,
+                        decoration: const InputDecoration(labelText: 'الصنف المجاني', suffixIcon: Icon(Icons.search)),
+                        onTap: () async {
+                          final value = await _chooseSchemeReference(doctype: 'Item', label: 'الصنف المجاني', current: slab.freeItem.text);
+                          if (value != null) refresh(() => slab.freeItem.text = value);
+                        },
+                        validator: (v) => !slab.sameItem && (v == null || v.trim().isEmpty) ? 'حدد الصنف المجاني' : null,
+                      ),
                               _numField(slab.freeQty, 'كمية الصنف المجاني'),
                               Row(children: [
                                 Expanded(child: _numField(slab.priority, 'الأولوية 1-20')),
