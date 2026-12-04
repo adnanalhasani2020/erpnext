@@ -6,6 +6,8 @@ import 'package:file_picker/file_picker.dart';
 import 'api/frappe_api.dart';
 import 'models/erp_models.dart';
 import 'workspace_native_destination_page.dart';
+import 'doctype_workspace_editor_page.dart';
+import 'doctype_workspace_model.dart';
 
 class BankReconciliationPage extends StatefulWidget {
   const BankReconciliationPage({
@@ -877,7 +879,33 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
                   'غير مخصص: ${_money(row['unallocated_amount'], row['currency'])}',
                 ),
                 isThreeLine: true,
-                trailing: Text(_money(amount, row['currency'])),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_money(amount, row['currency'])),
+                    IconButton(
+                      tooltip: 'تصحيح بيانات الحركة البنكية',
+                      onPressed: _matching ? null : () async {
+                        final name = row['name']?.toString().trim() ?? '';
+                        if (name.isEmpty) return;
+                        await Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ErpDocTypeWorkspacePage(
+                            api: widget.api,
+                            definition: const ErpDocTypeDefinition(
+                              'المحاسبة',
+                              'حركات البنك',
+                              'Bank Transaction',
+                              Icons.account_balance_outlined,
+                            ),
+                            initialDocumentName: name,
+                          ),
+                        ));
+                        if (mounted) await _loadTransactions();
+                      },
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ],
+                ),
                 onTap: _matching ? null : () => _matchTransaction(row),
               ),
             );
