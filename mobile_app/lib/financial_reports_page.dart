@@ -754,10 +754,34 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                 padding: const EdgeInsets.all(10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: values.map((value) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(value),
-                  )).toList(),
+                  children: [
+                    ...values.map((value) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(value),
+                    )),
+                    if (_standardReportName == 'Bank Reconciliation Statement' &&
+                        rawRow is core.Map &&
+                        rawRow['payment_entry']?.toString().toLowerCase() ==
+                            'cheques and deposits incorrectly cleared')
+                      OutlinedButton.icon(
+                        onPressed: _standardLoading ? null : () {
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => WorkspaceReportPage(
+                              api: widget.api,
+                              companies: widget.companies,
+                              reportName: 'Cheques and Deposits Incorrectly cleared',
+                              initialFilters: {
+                                'company': _company,
+                                'account': _reportAccountController.text.trim(),
+                                'report_date': _reportDate(_reportTo),
+                              },
+                            ),
+                          ));
+                        },
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('تفاصيل الشيكات والودائع غير المطابقة'),
+                      ),
+                  ],
                 ),
               ),
             );
