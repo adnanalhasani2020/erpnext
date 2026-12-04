@@ -160,7 +160,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
     final selectedCompany = _company?.trim() ?? '';
     if (selectedCompany.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك.')),
+        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك أو الصندوق.')),
       );
       return null;
     }
@@ -192,7 +192,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                 final type = account['account_type']?.toString();
                 final isGroup = account['is_group'] == 1 || account['is_group'] == true;
                 final disabled = account['disabled'] == 1 || account['disabled'] == true;
-                return !isGroup && !disabled && type == 'Bank';
+                return !isGroup && !disabled && const {'Bank', 'Cash'}.contains(type);
               }).toList(growable: false);
               if (more) {
                 final known = rows.map((account) => account['name']).toSet();
@@ -227,7 +227,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('اختيار حساب البنك',
+                  Text('اختيار حساب البنك أو الصندوق',
                     style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 8),
                   TextField(
@@ -251,7 +251,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text('تظهر حسابات Bank النشطة التابعة للشركة فقط، وفق نوع الحساب في ERPNext.'),
+                  const Text('تظهر حسابات Bank أو Cash النشطة التابعة للشركة فقط، وفق نوع الحساب في ERPNext.'),
                   if (loading) const LinearProgressIndicator(),
                   if (loadError != null)
                     ListTile(
@@ -261,7 +261,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
                     ),
                   Expanded(
                     child: rows.isEmpty && !loading
-                      ? const Center(child: Text('لا توجد حسابات بنكية نشطة مطابقة.'))
+                      ? const Center(child: Text('لا توجد حسابات بنك أو صندوق نشطة مطابقة.'))
                       : ListView.separated(
                           itemCount: rows.length,
                           separatorBuilder: (_, __) => const Divider(height: 1),
@@ -330,7 +330,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         });
       } else if (_standardReportName == 'Bank Reconciliation Statement') {
         if (_reportAccountController.text.trim().isEmpty) {
-          throw const FormatException('اختر حساب البنك لتشغيل كشف التسوية البنكية.');
+          throw const FormatException('اختر حساب البنك أو الصندوق لتشغيل كشف التسوية البنكية.');
         }
         filters.addAll({
           'account': _reportAccountController.text.trim(),
