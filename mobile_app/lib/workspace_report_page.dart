@@ -89,9 +89,19 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
              initial.contains('function('))) {
           initial = null;
         }
-        if ((initial == null || initial.toString().isEmpty) &&
-            fieldname == 'company' && widget.companies.isNotEmpty) {
-          initial = widget.companies.first.name;
+        if (initial == null || initial.toString().isEmpty) {
+          if (fieldname == 'company' && widget.companies.isNotEmpty) {
+            initial = widget.companies.first.name;
+          } else if (type == 'Date' &&
+              const {'to_date', 'report_date', 'posting_date'}.contains(fieldname)) {
+            initial = _dateText(DateTime.now());
+          } else if (type == 'Date' && fieldname == 'from_date') {
+            final today = DateTime.now();
+            final previousMonth = DateTime(today.year, today.month - 1, 1);
+            final lastDay = DateTime(previousMonth.year, previousMonth.month + 1, 0).day;
+            initial = _dateText(DateTime(previousMonth.year, previousMonth.month,
+                today.day < lastDay ? today.day : lastDay));
+          }
         }
         if (type == 'Check') {
           _values[fieldname] = initial == 1 || initial == true ||
@@ -196,6 +206,18 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       return raw.split('\n').map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
     }
     return const [];
+  }
+
+  String _optionLabel(Map<String, dynamic> filter, String option) {
+    final raw = filter['options'];
+    if (raw is List) {
+      for (final entry in raw.whereType<Map>()) {
+        if ((entry['value'] ?? entry['label'])?.toString() == option) {
+          return (entry['label'] ?? entry['value'] ?? option).toString();
+        }
+      }
+    }
+    return option;
   }
 
   String _fieldname(Map<String, dynamic> filter) =>
@@ -484,7 +506,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
             children: [
               for (final option in staticOptions)
                 FilterChip(
-                  label: Text(option),
+                  label: Text(_optionLabel(filter, option)),
                   selected: selected.contains(option),
                   onSelected: readOnlyNow ? null : (checked) => setState(() {
                     final next = Set<String>.from(selected);
@@ -552,7 +574,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         decoration: InputDecoration(labelText: label),
         items: options.map((option) => DropdownMenuItem(
           value: option,
-          child: Text(option),
+          child: Text(_optionLabel(filter, option)),
         )).toList(),
         validator: requiredField
             ? (value) => value == null || value.isEmpty ? 'هذا الحقل مطلوب' : null
