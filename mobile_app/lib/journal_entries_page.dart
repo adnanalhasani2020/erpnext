@@ -336,7 +336,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             if (!sheetContext.mounted) return;
             refresh(() {
               final eligible = page.where((row) =>
-                row['company']?.toString() == _company &&
+                (row['company'] == null || row['company']?.toString() == _company) &&
                 row['disabled'] != 1 && row['disabled'] != true &&
                 (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true))
               ).toList(growable: false);
