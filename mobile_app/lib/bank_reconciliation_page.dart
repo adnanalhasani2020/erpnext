@@ -876,35 +876,29 @@ class _BankReconciliationPageState extends State<BankReconciliationPage> {
                 title: Text('${row['name'] ?? ''} • $label'),
                 subtitle: Text(
                   '${row['date'] ?? ''} • ${row['description'] ?? ''}\n'
-                  'غير مخصص: ${_money(row['unallocated_amount'], row['currency'])}',
+                  'المبلغ: ${_money(amount, row['currency'])} • غير مخصص: ${_money(row['unallocated_amount'], row['currency'])}',
                 ),
                 isThreeLine: true,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_money(amount, row['currency'])),
-                    IconButton(
-                      tooltip: 'تصحيح بيانات الحركة البنكية',
-                      onPressed: _matching ? null : () async {
-                        final name = row['name']?.toString().trim() ?? '';
-                        if (name.isEmpty) return;
-                        await Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => ErpDocTypeWorkspacePage(
-                            api: widget.api,
-                            definition: const ErpDocTypeDefinition(
-                              'المحاسبة',
-                              'حركات البنك',
-                              'Bank Transaction',
-                              Icons.account_balance_outlined,
-                            ),
-                            initialDocumentName: name,
-                          ),
-                        ));
-                        if (mounted) await _loadTransactions();
-                      },
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                  ],
+                trailing: IconButton(
+                  tooltip: 'تصحيح بيانات الحركة البنكية',
+                  onPressed: _matching ? null : () async {
+                    final name = row['name']?.toString().trim() ?? '';
+                    if (name.isEmpty) return;
+                    await Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => ErpDocTypeWorkspacePage(
+                        api: widget.api,
+                        definition: const ErpDocTypeDefinition(
+                          'المحاسبة',
+                          'حركات البنك',
+                          'Bank Transaction',
+                          Icons.account_balance_outlined,
+                        ),
+                        initialDocumentName: name,
+                      ),
+                    ));
+                    if (mounted) await _loadTransactions();
+                  },
+                  icon: const Icon(Icons.edit_outlined),
                 ),
                 onTap: _matching ? null : () => _matchTransaction(row),
               ),
