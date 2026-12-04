@@ -486,6 +486,21 @@ mixin AccountingApiMixin on _FrappeApiCore {
               (referenceDoc['company'] != null && referenceDoc['company'] != normalizedCompany)) {
             throw FormatException('المستند المرجعي $referenceName غير صالح أو لا يتبع الشركة المحددة.');
           }
+          final expectedPartyType = referenceType.startsWith('Sales')
+              ? 'Customer'
+              : referenceType.startsWith('Purchase')
+                  ? 'Supplier'
+                  : '';
+          final expectedPartyField = expectedPartyType == 'Customer'
+              ? 'customer'
+              : expectedPartyType == 'Supplier'
+                  ? 'supplier'
+                  : '';
+          if (expectedPartyType.isNotEmpty &&
+              (partyType != expectedPartyType || party.isEmpty ||
+               referenceDoc[expectedPartyField] != party)) {
+            throw FormatException('الطرف المحدد لا يطابق الطرف المرتبط بالمستند المرجعي $referenceName.');
+          }
         }
         final referenceDueDate = row['reference_due_date']?.toString().trim() ?? '';
         if (referenceDueDate.isNotEmpty) {
