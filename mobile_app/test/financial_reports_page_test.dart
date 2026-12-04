@@ -295,6 +295,13 @@ void main() {
         ),
       ));
       await tester.pump();
+      await tester.tap(find.text('كشف التسوية البنكية'));
+      await tester.pumpAndSettle();
+      expect(find.text('حسابات العملاء المدينة'), findsOneWidget);
+      expect(find.text('حسابات الموردين الدائنة'), findsOneWidget);
+      expect(find.text('انحرافات الموازنة'), findsOneWidget);
+      await tester.tap(find.text('كشف التسوية البنكية').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('جميع الشركات'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Company A').last);
