@@ -222,7 +222,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
         final key = field['fieldname']?.toString() ?? '';
         if (!{'valuation_method', 'default_material_request_type'}.contains(key)) continue;
         loaded[key] = (field['options']?.toString() ?? '')
-            .split('\\n')
+            .split('\n')
             .map((value) => value.trim())
             .where((value) => value.isNotEmpty)
             .toSet()
