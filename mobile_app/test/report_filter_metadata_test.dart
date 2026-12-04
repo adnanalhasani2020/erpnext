@@ -75,4 +75,38 @@ void main() {
       await server.close(force: true);
     }
   });
+
+  test('restores Stock Balance filters delegated to the ERPNext shared helper', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({
+        'message': {
+          'filters': [],
+          'script': 'frappe.query_reports["Stock Balance"] = erpnext.get_stock_balance_report_settings();',
+        },
+      }));
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:' + server.port.toString());
+    try {
+      final definition = await api.fetchWorkspaceReportDefinition(reportName: 'Stock Balance');
+      final filters = definition['filters'] as List;
+      expect(filters, hasLength(15));
+      expect(filters.map((filter) => filter['fieldname']), containsAll([
+        'company', 'from_date', 'to_date', 'item_group', 'item_code',
+        'warehouse', 'warehouse_type', 'valuation_field_type',
+        'include_uom', 'show_alt_uom_balance', 'show_variant_attributes',
+        'show_stock_ageing_data', 'ignore_closing_balance',
+        'include_zero_stock_items', 'show_dimension_wise_stock',
+      ]));
+      expect(filters.firstWhere((filter) => filter['fieldname'] == 'item_code')['options'], 'Item');
+      expect(filters.firstWhere((filter) => filter['fieldname'] == 'warehouse')['fieldtype'], 'MultiSelectList');
+      expect(filters.firstWhere((filter) => filter['fieldname'] == 'include_zero_stock_items')['default'], 1);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
 }
