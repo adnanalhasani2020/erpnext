@@ -239,7 +239,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
   }
 
 
-  Future<void> _chooseReference(String key, String label, String doctype, {bool groupsOnly = false, bool sameCompany = false}) async {
+  Future<void> _chooseReference(String key, String label, String doctype, {bool groupsOnly = false, bool sameCompany = false, bool activeOnly = false}) async {
     final selected = await showModalBottomSheet<String>(
       context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
       builder: (sheetContext) {
@@ -263,6 +263,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
                 if (doctype == 'Price List' && row['selling'] != 1 && row['selling'] != true) return false;
                 if (groupsOnly && row['is_group'] != 1 && row['is_group'] != true) return false;
                 if (sameCompany && row['company'] != company) return false;
+                if (activeOnly && row['status']?.toString() != 'Active') return false;
                 if (key.startsWith('parent_') && row['name'] == widget.name) return false;
                 return true;
               }).toList(growable: false);
@@ -282,7 +283,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
               TextField(controller: searchController, textInputAction: TextInputAction.search, onSubmitted: (_) { refresh(() { rows = []; offset = 0; hasMore = false; }); load(refresh); }, decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search), suffixIcon: IconButton(onPressed: loading ? null : () { refresh(() { rows = []; offset = 0; hasMore = false; }); load(refresh); }, icon: const Icon(Icons.search)))),
               if (loading) const LinearProgressIndicator(),
               if (loadError != null) ListTile(title: const Text('تعذر تحميل النتائج'), subtitle: Text(loadError!)),
-              Expanded(child: rows.isEmpty && !loading ? const Center(child: Text('لا توجد نتائج مطابقة.')) : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) { final row = rows[index]; final id = row['name']?.toString() ?? ''; final display = (row['warehouse_name'] ?? row['item_name'] ?? row['customer_name'] ?? row['supplier_name'] ?? row['item_group_name'] ?? row['customer_group_name'] ?? row['territory_name'] ?? row['sales_person_name'] ?? row['uom_name'] ?? row['price_list_name'] ?? id).toString(); return ListTile(title: Text(display), subtitle: Text(id), onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id)); })),
+              Expanded(child: rows.isEmpty && !loading ? const Center(child: Text('لا توجد نتائج مطابقة.')) : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) { final row = rows[index]; final id = row['name']?.toString() ?? ''; final display = (row['warehouse_name'] ?? row['item_name'] ?? row['customer_name'] ?? row['supplier_name'] ?? row['item_group_name'] ?? row['customer_group_name'] ?? row['territory_name'] ?? row['sales_person_name'] ?? row['uom_name'] ?? row['price_list_name'] ?? row['currency_name'] ?? row['employee_name'] ?? id).toString(); return ListTile(title: Text(display), subtitle: Text(id), onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id)); })),
               if (hasMore || loading) OutlinedButton.icon(onPressed: loading || !hasMore ? null : () => load(refresh, more: true), icon: const Icon(Icons.expand_more), label: const Text('تحميل نتائج إضافية')),
             ])),
           );
@@ -292,9 +293,9 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
     if (selected != null && mounted) setState(() { fields[key]?.text = selected; });
   }
 
-  Widget referenceField(String key, String label, String doctype, {bool required = false, bool groupsOnly = false, bool sameCompany = false}) {
+  Widget referenceField(String key, String label, String doctype, {bool required = false, bool groupsOnly = false, bool sameCompany = false, bool activeOnly = false}) {
     return Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(
-      controller: fields[key], readOnly: true, onTap: saving ? null : () => _chooseReference(key, label, doctype, groupsOnly: groupsOnly, sameCompany: sameCompany),
+      controller: fields[key], readOnly: true, onTap: saving ? null : () => _chooseReference(key, label, doctype, groupsOnly: groupsOnly, sameCompany: sameCompany, activeOnly: activeOnly),
       decoration: InputDecoration(labelText: label, hintText: 'اضغط للبحث والاختيار من ERPNext', suffixIcon: const Icon(Icons.search)),
       validator: required ? (value) => value == null || value.trim().isEmpty ? 'هذا الحقل مطلوب' : null : null,
     ));
@@ -462,13 +463,13 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
             field('mobile_no', 'الهاتف', keyboard: TextInputType.phone),
             field('email_id', 'البريد الإلكتروني', keyboard: TextInputType.emailAddress),
             field('website', 'الموقع الإلكتروني'),
-            field('default_currency', 'العملة الافتراضية'),
+            referenceField('default_currency', 'العملة الافتراضية', 'Currency'),
             referenceField('default_price_list', 'قائمة الأسعار الافتراضية', 'Price List'),
           ] else if (widget.type == 'Sales Person') ...[
             field('sales_person_name', 'اسم مندوب المبيعات', required: true),
             referenceField('parent_sales_person', 'المندوب الرئيسي', 'Sales Person', required: !group, groupsOnly: true),
             field('commission_rate', 'نسبة العمولة الافتراضية %', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-            field('employee', 'الموظف المرتبط'),
+            referenceField('employee', 'الموظف المرتبط', 'Employee', activeOnly: true),
             toggle('مجموعة مندوبي مبيعات', group, (v) => setState(() => group = v)),
             toggle('المندوب مفعّل', enabled, (v) => setState(() => enabled = v)),
           ] else if (widget.type == 'Supplier') ...[
@@ -477,7 +478,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
               items: const [DropdownMenuItem(value: 'Company', child: Text('شركة')), DropdownMenuItem(value: 'Individual', child: Text('فرد'))],
               onChanged: saving ? null : (v) { if (v != null) setState(() => supplierType = v); }),
             const SizedBox(height: 10), referenceField('supplier_group', 'مجموعة الموردين', 'Supplier Group', required: true, groupsOnly: true),
-            field('country', 'الدولة'), field('tax_id', 'الرقم الضريبي'),
+            referenceField('country', 'الدولة', 'Country'), field('tax_id', 'الرقم الضريبي'),
             field('mobile_no', 'الهاتف', keyboard: TextInputType.phone), field('email_id', 'البريد الإلكتروني', keyboard: TextInputType.emailAddress),
             field('website', 'الموقع الإلكتروني'),
           ] else if (widget.type == 'Warehouse') ...[
@@ -510,7 +511,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
             toggle('الوحدة مفعّلة', enabled, (v) => setState(() => enabled = v)),
           ] else ...[
             field('price_list_name', 'اسم قائمة الأسعار', required: true),
-            field('currency', 'العملة', required: true),
+            referenceField('currency', 'العملة', 'Currency', required: true),
             toggle('قائمة أسعار المبيعات', selling, (v) => setState(() => selling = v)),
             toggle('قائمة أسعار المشتريات', buying, (v) => setState(() => buying = v)),
             toggle('القائمة مفعّلة', enabled, (v) => setState(() => enabled = v)),
