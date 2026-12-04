@@ -6,6 +6,20 @@ See also: [specialized screen-by-screen parity audit](specialized-screen-parity-
 
 The mobile directory now reads visible `Workspace` records from the connected ERPNext site using the authenticated Frappe resource API. It extracts only visible links whose `link_type` is `DocType`, groups them by their native Workspace, and de-duplicates repeated links within each Workspace while preserving the same DocType when it appears in another Workspace. This makes the directory follow the installed ERPNext version, custom workspaces and installed HRMS workspace links rather than a hard-coded list. If the permission-filtered Workspace metadata cannot be read, the app shows an error instead of presenting unverified fallback screens.
 
+## Accounting and master-directory routes — 2026-12-04
+
+The authenticated Workspace directory keeps each accounting DocType as its own destination. The native specialized routes are:
+- Account → Chart of Accounts, with quick leaf-account editing, the full metadata-driven Account editor, and a General Ledger report action prefiltered to the selected leaf account and company.
+- Journal Entry → dedicated list and lifecycle screen. Each child row supports company-scoped Account, Cost Center and Project selection, plus metadata-driven Party Type/Party and Reference Type/Reference Name selectors. Draft save re-reads selected party/reference records and rejects invalid or cross-company links.
+- Bank Transaction and Bank Statement Import → the dedicated bank reconciliation workflow; Bank Reconciliation Statement remains a native metadata/report API destination with a company-scoped active Bank account selector.
+- Payment Reconciliation and Process Payment Reconciliation → separate native reconciliation and background-job workflows, including the dedicated job log destination.
+- General Ledger, Trial Balance, Balance Sheet, Profit and Loss, Cash Flow and other visible Workspace Reports → independent metadata-driven report screens. Filters and results are loaded from ERPNext rather than copied into hard-coded mobile schemas.
+- Cost Center, Bank Account, Fiscal Year, Budget, Mode of Payment, Payment Terms Template, tax templates, Finance Book and Accounting Dimension → their own metadata-driven DocType screens when exposed by the installed Workspace. They are not combined into a fabricated master-data form.
+
+Item Catalog details also expose the full metadata-driven Item form, including supported child tables, custom fields and native activity records. The specialized catalog remains the fast browse/stock/price/barcode surface.
+
+The generic DocType editor builds fields and supported child tables from the installed site's metadata and submits through permission-checked Frappe APIs. It does not create or modify server schema. These routes use existing ERPNext DocTypes and APIs only. No server schema, DocType, field or business rule is added or changed. A live-site comparison is still required for custom fields, role-specific permissions, custom scripts and report availability.
+
 ## Dedicated mobile routes
 
 The directory forwards workflows that already have specialized mobile implementations:

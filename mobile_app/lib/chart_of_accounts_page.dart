@@ -3,6 +3,9 @@ import 'dart:core' as core;
 import 'package:flutter/material.dart';
 import 'api/frappe_api.dart';
 import 'workspace_native_destination_page.dart';
+import 'workspace_report_page.dart';
+import 'doctype_workspace_editor_page.dart';
+import 'doctype_workspace_model.dart';
 import 'models/erp_models.dart';
 
 class ChartOfAccountsPage extends StatefulWidget {
@@ -535,6 +538,24 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
           ListTile(title: const Text('العملة'), subtitle: Text(row['account_currency']?.toString() ?? '—')),
           ListTile(title: const Text('الشركة'), subtitle: Text(row['company']?.toString() ?? '—')),
           ListTile(title: const Text('النوع'), subtitle: Text((row['is_group'] == 1 || row['is_group'] == true) ? 'حساب تجميعي' : 'حساب حركة')),
+          OutlinedButton.icon(
+            onPressed: () {
+              final accountName = row['name']?.toString() ?? '';
+              Navigator.pop(sheetContext);
+              if (accountName.isEmpty) return;
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => ErpDocTypeWorkspacePage(
+                  api: widget.api,
+                  definition: const ErpDocTypeDefinition(
+                    'المحاسبة', 'الحسابات', 'Account', Icons.account_balance_outlined,
+                  ),
+                  initialDocumentName: accountName,
+                ),
+              ));
+            },
+            icon: const Icon(Icons.tune_outlined),
+            label: const Text('فتح نموذج الحساب الكامل'),
+          ),
           if (!(row['is_group'] == 1 || row['is_group'] == true))
             FilledButton.icon(
               onPressed: () {
@@ -543,6 +564,28 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
               },
               icon: const Icon(Icons.edit_outlined),
               label: const Text('تعديل الحساب'),
+            ),
+          if (!(row['is_group'] == 1 || row['is_group'] == true))
+            OutlinedButton.icon(
+              onPressed: () {
+                final accountName = row['name']?.toString() ?? '';
+                final selectedCompany = company;
+                Navigator.pop(sheetContext);
+                if (accountName.isEmpty || selectedCompany == null || selectedCompany.isEmpty) return;
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => WorkspaceReportPage(
+                    api: widget.api,
+                    companies: widget.companies,
+                    reportName: 'General Ledger',
+                    initialFilters: {
+                      'company': selectedCompany,
+                      'account': [accountName],
+                    },
+                  ),
+                ));
+              },
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: const Text('عرض دفتر الأستاذ لهذا الحساب'),
             ),
           if (!(row['is_group'] == 1 || row['is_group'] == true))
             OutlinedButton.icon(

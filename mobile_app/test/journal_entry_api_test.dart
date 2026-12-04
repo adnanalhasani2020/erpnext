@@ -54,6 +54,14 @@ void main() {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Company', 'name': 'Company A', 'default_currency': 'USD',
         }}));
+      } else if (segments.contains('Customer')) {
+        request.response.write(jsonEncode({'data': {
+          'doctype': 'Customer', 'name': 'CUST-001',
+        }}));
+      } else if (segments.contains('Sales Invoice')) {
+        request.response.write(jsonEncode({'data': {
+          'doctype': 'Sales Invoice', 'name': 'SINV-001', 'company': 'Company A',
+        }}));
       } else if (segments.contains('Account')) {
         final account = segments.last;
         request.response.write(jsonEncode({'data': {
@@ -85,7 +93,11 @@ void main() {
         postingDate: '2026-11-09',
         remark: 'Foreign currency test',
         accounts: const [
-          {'account': 'Foreign Bank - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5},
+          {
+            'account': 'Foreign Bank - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5,
+            'party_type': 'Customer', 'party': 'CUST-001',
+            'reference_type': 'Sales Invoice', 'reference_name': 'SINV-001',
+          },
           {'account': 'Local Income - AC', 'debit': 0, 'credit': 25, 'exchange_rate': 1},
         ],
       );
@@ -96,6 +108,10 @@ void main() {
       expect(rows[0]['exchange_rate'], 2.5);
       expect(rows[0]['debit_in_account_currency'], 10);
       expect(rows[0]['debit'], 25);
+      expect(rows[0]['party_type'], 'Customer');
+      expect(rows[0]['party'], 'CUST-001');
+      expect(rows[0]['reference_type'], 'Sales Invoice');
+      expect(rows[0]['reference_name'], 'SINV-001');
       expect(rows[1]['account_currency'], 'USD');
       expect(rows[1]['credit'], 25);
     } finally {

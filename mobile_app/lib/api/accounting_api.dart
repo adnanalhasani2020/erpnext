@@ -368,10 +368,36 @@ mixin AccountingApiMixin on _FrappeApiCore {
         if (partyType.isEmpty != party.isEmpty) {
           throw FormatException('يجب تحديد نوع الطرف والطرف معاً للحساب $account.');
         }
+        if (partyType.isNotEmpty) {
+          final partyResponse = await _send(
+            'GET',
+            '/api/resource/' + Uri.encodeComponent(partyType) + '/' + Uri.encodeComponent(party),
+          );
+          final partyData = _decode(partyResponse.body);
+          final partyDoc = partyData['data'];
+          if (partyResponse.statusCode < 200 || partyResponse.statusCode >= 300 ||
+              partyDoc is! core.Map<String, dynamic> || partyDoc['name'] != party ||
+              (partyDoc['company'] != null && partyDoc['company'] != normalizedCompany)) {
+            throw FormatException('الطرف $party غير صالح أو لا يتبع الشركة المحددة.');
+          }
+        }
         final referenceType = row['reference_type']?.toString().trim() ?? '';
         final referenceName = row['reference_name']?.toString().trim() ?? '';
         if (referenceType.isEmpty != referenceName.isEmpty) {
           throw FormatException('يجب تحديد نوع المرجع ورقمه معاً للحساب $account.');
+        }
+        if (referenceType.isNotEmpty) {
+          final referenceResponse = await _send(
+            'GET',
+            '/api/resource/' + Uri.encodeComponent(referenceType) + '/' + Uri.encodeComponent(referenceName),
+          );
+          final referenceData = _decode(referenceResponse.body);
+          final referenceDoc = referenceData['data'];
+          if (referenceResponse.statusCode < 200 || referenceResponse.statusCode >= 300 ||
+              referenceDoc is! core.Map<String, dynamic> || referenceDoc['name'] != referenceName ||
+              (referenceDoc['company'] != null && referenceDoc['company'] != normalizedCompany)) {
+            throw FormatException('المستند المرجعي $referenceName غير صالح أو لا يتبع الشركة المحددة.');
+          }
         }
         final againstType = row['against_voucher_type']?.toString().trim() ?? '';
         final againstVoucher = row['against_voucher']?.toString().trim() ?? '';

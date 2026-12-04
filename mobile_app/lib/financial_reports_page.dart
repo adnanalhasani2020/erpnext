@@ -40,7 +40,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
   List<dynamic> _standardRows = const [];
   DateTime _reportFrom = DateTime(DateTime.now().year, 1, 1);
   DateTime _reportTo = DateTime.now();
-  String _reportAccount = '';
+  final TextEditingController _reportAccountController = TextEditingController();
   bool _loading = false;
   bool _stockLoading = false;
   bool _stockLoaded = false;
@@ -69,6 +69,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
   void dispose() {
     _requestGeneration++;
     _stockRequestGeneration++;
+    _reportAccountController.dispose();
     super.dispose();
   }
 
@@ -154,6 +155,152 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         value.day.toString().padLeft(2, '0');
   }
 
+
+  Future<String?> _chooseReportAccount() async {
+    final selectedCompany = _company?.trim() ?? '';
+    if (selectedCompany.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حدد الشركة أولاً لاختيار حساب البنك.')),
+      );
+      return null;
+    }
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var rows = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var hasMore = false;
+        var started = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchAccountingAccounts(
+              company: selectedCompany,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((account) {
+                final type = account['account_type']?.toString();
+                final isGroup = account['is_group'] == 1 || account['is_group'] == true;
+                final disabled = account['disabled'] == 1 || account['disabled'] == true;
+                return !isGroup && !disabled && type == 'Bank';
+              }).toList(growable: false);
+              if (more) {
+                final known = rows.map((account) => account['name']).toSet();
+                rows.addAll(eligible.where((account) => !known.contains(account['name'])));
+              } else {
+                rows = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == 200;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) {
+              refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+            }
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (sheetContext.mounted) load(refresh);
+            });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16,
+            ),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('اختيار حساب البنك أو الصندوق',
+                    style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: query,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) {
+                      refresh(() { rows = []; offset = 0; hasMore = false; });
+                      load(refresh);
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'ابحث باسم الحساب أو رقمه',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(
+                        tooltip: 'بحث',
+                        onPressed: loading ? null : () {
+                          refresh(() { rows = []; offset = 0; hasMore = false; });
+                          load(refresh);
+                        },
+                        icon: const Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text('تظهر حسابات Bank النشطة التابعة للشركة فقط، وفق نوع الحساب في ERPNext.'),
+                  if (loading) const LinearProgressIndicator(),
+                  if (loadError != null)
+                    ListTile(
+                      leading: const Icon(Icons.error_outline),
+                      title: const Text('تعذر تحميل الحسابات'),
+                      subtitle: Text(loadError!),
+                    ),
+                  Expanded(
+                    child: rows.isEmpty && !loading
+                      ? const Center(child: Text('لا توجد حسابات بنكية نشطة مطابقة.'))
+                      : ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, index) {
+                            final account = rows[index];
+                            final name = account['name']?.toString() ?? '';
+                            return ListTile(
+                              leading: const Icon(Icons.account_balance_outlined),
+                              title: Text(account['account_name']?.toString() ?? name),
+                              subtitle: Text([
+                                name,
+                                account['account_type']?.toString() ?? '',
+                                account['account_currency']?.toString() ?? '',
+                              ].where((value) => value.isNotEmpty).join(' • ')),
+                              trailing: name == _reportAccountController.text
+                                  ? const Icon(Icons.check_circle, color: Colors.green)
+                                  : null,
+                              onTap: name.isEmpty ? null : () => Navigator.pop(sheetContext, name),
+                            );
+                          },
+                        ),
+                  ),
+                  if (hasMore)
+                    OutlinedButton.icon(
+                      onPressed: loading ? null : () => load(refresh, more: true),
+                      icon: const Icon(Icons.expand_more),
+                      label: const Text('تحميل حسابات إضافية'),
+                    ),
+                ],
+              ),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<void> _loadStandardReport() async {
     if (_company == null || _company!.trim().isEmpty) {
       setState(() => _standardError = 'حدد الشركة قبل تشغيل التقرير.');
@@ -182,11 +329,11 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
           'include_default_book_entries': 1,
         });
       } else if (_standardReportName == 'Bank Reconciliation Statement') {
-        if (_reportAccount.trim().isEmpty) {
+        if (_reportAccountController.text.trim().isEmpty) {
           throw const FormatException('أدخل حساب البنك أو الصندوق لتشغيل كشف التسوية.');
         }
         filters.addAll({
-          'account': _reportAccount.trim(),
+          'account': _reportAccountController.text.trim(),
           'report_date': _reportDate(_reportTo),
           'include_pos_transactions': 0,
         });
@@ -477,12 +624,30 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: TextFormField(
-              initialValue: _reportAccount,
-              decoration: const InputDecoration(
-                labelText: 'حساب البنك/الصندوق في ERPNext',
-                hintText: 'مثال: 1010 - Bank - AC',
+              key: const ValueKey('bank-reconciliation-account-picker'),
+              controller: _reportAccountController,
+              readOnly: true,
+              onTap: _standardLoading ? null : () async {
+                final selected = await _chooseReportAccount();
+                if (selected != null && mounted) {
+                  setState(() => _reportAccountController.text = selected);
+                }
+              },
+              decoration: InputDecoration(
+                labelText: 'حساب البنك/الصندوق',
+                hintText: 'ابحث واختر حساباً نشطاً من الشركة',
+                prefixIcon: const Icon(Icons.account_balance_outlined),
+                suffixIcon: IconButton(
+                  tooltip: 'اختيار الحساب',
+                  onPressed: _standardLoading ? null : () async {
+                    final selected = await _chooseReportAccount();
+                    if (selected != null && mounted) {
+                      setState(() => _reportAccountController.text = selected);
+                    }
+                  },
+                  icon: const Icon(Icons.search),
+                ),
               ),
-              onChanged: (value) => _reportAccount = value,
             ),
           ),
         const SizedBox(height: 10),
@@ -851,7 +1016,11 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
             )),
           ],
           onChanged: (_loading || _stockLoading || _standardLoading) ? null : (value) {
-            setState(() => _company = value == null || value.isEmpty ? null : value);
+            final nextCompany = value == null || value.isEmpty ? null : value;
+            setState(() {
+              if (_company != nextCompany) _reportAccountController.clear();
+              _company = nextCompany;
+            });
             if (!_showInventoryValuation && !_showStandardReport) _load();
           },
         ),
