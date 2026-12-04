@@ -271,3 +271,21 @@ The fix also restores the correct per-workspace grouping for other sidebar links
 These links now enter the same native WorkspaceReportPage route as the Workspace card links; they do not create duplicate report screens or a new app section. The server remains responsible for filtering the sidebar by user access, and the report runner continues to enforce report permissions.
 
 Regression coverage now verifies module-keyed sidebar extraction from the Frappe v16 workspace payload, preservation of legacy sidebar items, and rendering of a sidebar-only Sales Register link in the native Workspace destination.
+
+
+## ERPNext directory reference-field parity — 2026-12-04
+
+A follow-up pass on the existing master-data directories replaces manually typed Link values with searchable selectors backed by permission-checked ERPNext resource reads. The selectors retain server-side pagination and only submit the selected ERPNext document name; they do not create or modify ERPNext DocTypes or schema.
+
+Completed in this pass:
+- Customer default currency now selects from Currency.
+- Supplier country now selects from Country.
+- Sales Person employee now selects an active Employee record.
+- Price List currency now selects from Currency.
+- Item reference fields now include searchable Brand, Country, UOM, Manufacturer, BOM, Quality Inspection Template, and Item selectors where those fields are exposed by the mobile item editor.
+- Chart of Accounts parent account now selects an active group Account belonging to the selected company; account currency selects an enabled Currency. Account Type is a dropdown populated from Account Type values already present in the company's account records.
+- Journal Entry Cost Center and Project now use company-scoped searchable ERPNext selectors; Cost Center options exclude group nodes.
+
+The master-data directory cards now show more of the corresponding ERPNext record details and clearer record-count context. API regression tests cover the newly supported reference doctypes.
+
+This is a staged parity pass, not a claim that every Link/Dynamic Link field in every mobile workflow is complete. The remaining screen audit must cover the sales, purchase, stock, HR, payroll, payment, and reconciliation composers and replace every remaining database-backed free-text reference with a permission-aware selector. Fields that are genuine Data, numeric, date, or free-text values remain editable text inputs. No changes are made to ERPNext core schema, DocTypes, fields, or server business rules.
