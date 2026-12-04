@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 
 import 'api/frappe_api.dart';
 import 'models/erp_models.dart';
+import 'workspace_report_page.dart';
 
 class FinancialReportsPage extends StatefulWidget {
   const FinancialReportsPage({
