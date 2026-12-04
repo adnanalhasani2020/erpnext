@@ -55,5 +55,43 @@ void main() {
     } finally {
       await server.close(force: true);
     }
+  test('searches item, accounting and operational link references from ERPNext', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final seen = <String>{};
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      final doctype = request.uri.pathSegments.last;
+      seen.add(doctype);
+      final filters = jsonDecode(request.uri.queryParameters['or_filters']!) as List;
+      expect(filters, isNotEmpty);
+      final sample = switch (doctype) {
+        'Brand' => {'name': 'Acme'},
+        'Manufacturer' => {'name': 'MFG-1', 'manufacturer_name': 'Maker'},
+        'BOM' => {'name': 'BOM-1', 'item': 'ITEM-1', 'is_active': 1, 'is_default': 1},
+        'Quality Inspection Template' => {'name': 'QIT-1', 'item_code': 'ITEM-1', 'quality_inspection_template_name': 'Incoming'},
+        'Cost Center' => {'name': 'CC-1', 'cost_center_name': 'Operations', 'company': 'Company A'},
+        'Project' => {'name': 'PROJ-1', 'project_name': 'Expansion', 'company': 'Company A', 'status': 'Open'},
+        _ => <String, dynamic>{'name': 'unexpected'},
+      };
+      request.response.write(jsonEncode({'data': [sample]}));
+      await request.response.close();
+    });
+    api.configure('http://127.0.0.1:${server.port}');
+    try {
+      for (final doctype in [
+        'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
+        'Cost Center', 'Project',
+      ]) {
+        final rows = await api.fetchMasterDataRows(doctype: doctype, search: 'test');
+        expect(rows, hasLength(1), reason: doctype);
+      }
+      expect(seen, containsAll({
+        'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
+        'Cost Center', 'Project',
+      }));
+    } finally {
+      await server.close(force: true);
+    }
+  });
   });
 }
