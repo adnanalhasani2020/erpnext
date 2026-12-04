@@ -897,6 +897,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             final isGroup = row['is_group'] == 1 || row['is_group'] == true;
             final accountName = row['name']?.toString() ?? '';
             final isCollapsed = _collapsedGroups.contains(accountName);
+            final balanceLabel = _balanceLabel(row);
             final balanceText = _balanceLabel(row);
             return Padding(
               padding: EdgeInsetsDirectional.only(start: _accountDepth(row) * 16.0),
