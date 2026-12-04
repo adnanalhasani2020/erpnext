@@ -85,18 +85,21 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
         final doc = await widget.api.fetchDocTypeDocument(doctype: doctype, name: name);
         final meta = await widget.api.fetchDocTypeMeta(doctype);
         final childMeta = <String, Map<String, dynamic>>{};
-        final tableFields = (meta['fields'] as List? ?? const [])
+        final childDoctypes = (meta['fields'] as List? ?? const [])
             .whereType<Map>()
-            .where((field) => const {'Table', 'Table MultiSelect'}.contains(field['fieldtype']?.toString()));
-        for (final field in tableFields) {
-          final childDoctype = field['options']?.toString().trim() ?? '';
-          if (childDoctype.isEmpty || childMeta.containsKey(childDoctype)) continue;
+            .where((field) => const {'Table', 'Table MultiSelect'}.contains(field['fieldtype']?.toString()))
+            .where((field) => (doc[field['fieldname']] is List) &&
+                (doc[field['fieldname']] as List).isNotEmpty)
+            .map((field) => field['options']?.toString().trim() ?? '')
+            .where((doctype) => doctype.isNotEmpty)
+            .toSet();
+        await Future.wait(childDoctypes.map((childDoctype) async {
           try {
             childMeta[childDoctype] = await widget.api.fetchDocTypeMeta(childDoctype);
           } catch (_) {
             // Keep child rows visible with their raw field names if metadata is unavailable.
           }
-        }
+        }));
         if (!mounted) return;
         setState(() {
           _record = doc;
