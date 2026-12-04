@@ -21,6 +21,15 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
   final _postingFrom = TextEditingController();
   final _postingTo = TextEditingController();
   final _accountSearch = TextEditingController();
+  final _chequeNo = TextEditingController();
+  final _chequeDate = TextEditingController();
+  final _billNo = TextEditingController();
+  final _billDate = TextEditingController();
+  final _dueDate = TextEditingController();
+  final _modeOfPayment = TextEditingController();
+  final _payToReceivedFrom = TextEditingController();
+  String _entryVoucherType = 'Journal Entry';
+  String _isOpening = 'No';
   String? _voucherType;
   List<String> _voucherTypes = const [];
   bool _voucherTypesLoading = false;
@@ -56,6 +65,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     _accountRequestId++;
     _date.dispose(); _remark.dispose(); _search.dispose();
     _postingFrom.dispose(); _postingTo.dispose(); _accountSearch.dispose();
+    _chequeNo.dispose(); _chequeDate.dispose(); _billNo.dispose();
+    _billDate.dispose(); _dueDate.dispose(); _modeOfPayment.dispose();
+    _payToReceivedFrom.dispose();
     for (final line in _lines) { line.dispose(); }
     super.dispose();
   }
@@ -64,6 +76,18 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickParentDate(TextEditingController controller) async {
+    final initial = DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => controller.text = _postingDateString(picked));
+  }
 
   Future<void> _pickPostingDate() async {
     final initial = DateTime.tryParse(_date.text.trim()) ?? DateTime.now();
@@ -97,6 +121,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           .toList(growable: false);
       if (mounted) setState(() {
         _voucherTypes = options;
+        if (!_voucherTypes.contains(_entryVoucherType)) {
+          _entryVoucherType = _voucherTypes.contains('Journal Entry')
+              ? 'Journal Entry'
+              : (_voucherTypes.isEmpty ? 'Journal Entry' : _voucherTypes.first);
+        }
         if (_voucherType != null && !_voucherTypes.contains(_voucherType)) {
           _voucherType = null;
         }
@@ -273,6 +302,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     for (final line in _lines) { line.dispose(); }
     _lines..clear()..addAll([_JournalLine(), _JournalLine()]);
     _editing = null; _remark.clear();
+    _entryVoucherType = 'Journal Entry';
+    _isOpening = 'No';
+    _chequeNo.clear(); _chequeDate.clear(); _billNo.clear();
+    _billDate.clear(); _dueDate.clear(); _modeOfPayment.clear();
+    _payToReceivedFrom.clear();
     _date.text = DateTime.now().toIso8601String().substring(0, 10);
     setState(() {});
   }
@@ -311,6 +345,15 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
         _editing = doc['name'].toString();
         _date.text = doc['posting_date']?.toString() ?? _date.text;
         _remark.text = doc['user_remark']?.toString() ?? '';
+        _entryVoucherType = doc['voucher_type']?.toString() ?? 'Journal Entry';
+        _chequeNo.text = doc['cheque_no']?.toString() ?? '';
+        _chequeDate.text = doc['cheque_date']?.toString() ?? '';
+        _billNo.text = doc['bill_no']?.toString() ?? '';
+        _billDate.text = doc['bill_date']?.toString() ?? '';
+        _dueDate.text = doc['due_date']?.toString() ?? '';
+        _modeOfPayment.text = doc['mode_of_payment']?.toString() ?? '';
+        _payToReceivedFrom.text = doc['pay_to_recd_from']?.toString() ?? '';
+        _isOpening = doc['is_opening']?.toString() ?? 'No';
       });
     } catch (e) { if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', '')); }
     finally { if (mounted) setState(() => _loading = false); }
@@ -322,7 +365,12 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     try {
       final result = await widget.api.saveJournalEntryDraft(
         name: _editing, company: _company!, postingDate: _date.text.trim(),
-        remark: _remark.text, accounts: _lines.map((e) => {
+        remark: _remark.text, voucherType: _entryVoucherType,
+        chequeNo: _chequeNo.text, chequeDate: _chequeDate.text,
+        billNo: _billNo.text, billDate: _billDate.text, dueDate: _dueDate.text,
+        isOpening: _isOpening, modeOfPayment: _modeOfPayment.text,
+        payToReceivedFrom: _payToReceivedFrom.text,
+        accounts: _lines.map((e) => {
           'account': e.account.text, 'debit': _amount(e.debit.text), 'credit': _amount(e.credit.text),
           'cost_center': e.costCenter.text, 'project': e.project.text,
           'bank_account': e.bankAccount.text,
@@ -602,6 +650,97 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       const SizedBox(height: 12),
       Text(_editing == null ? 'إنشاء قيد جديد' : 'تعديل المسودة $_editing', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
+      DropdownButtonFormField<String>(
+        key: ValueKey('journal-entry-voucher-type-' + _entryVoucherType),
+        initialValue: _voucherTypes.contains(_entryVoucherType) ? _entryVoucherType : null,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'نوع القيد'),
+        items: _voucherTypes.map((value) => DropdownMenuItem(
+          value: value,
+          child: Text(value, overflow: TextOverflow.ellipsis),
+        )).toList(),
+        onChanged: _saving || _submitting || _voucherTypesLoading
+            ? null
+            : (value) {
+                if (value != null) setState(() => _entryVoucherType = value);
+              },
+      ),
+      if (_entryVoucherType == 'Bank Entry') ...[
+        TextField(
+          controller: _chequeNo,
+          enabled: !_saving && !_submitting,
+          decoration: const InputDecoration(labelText: 'رقم الشيك / المرجع البنكي *'),
+        ),
+        TextField(
+          controller: _chequeDate,
+          readOnly: true,
+          enabled: !_saving && !_submitting,
+          onTap: _saving || _submitting ? null : () => _pickParentDate(_chequeDate),
+          decoration: const InputDecoration(
+            labelText: 'تاريخ الشيك *',
+            suffixIcon: Icon(Icons.calendar_today),
+          ),
+        ),
+      ],
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: const Text('تفاصيل القيد الإضافية'),
+        subtitle: Text([
+          if (_billNo.text.isNotEmpty) 'فاتورة: ' + _billNo.text,
+          if (_modeOfPayment.text.isNotEmpty) 'طريقة الدفع: ' + _modeOfPayment.text,
+        ].join(' • ')),
+        children: [
+          TextField(
+            controller: _billNo,
+            enabled: !_saving && !_submitting,
+            decoration: const InputDecoration(labelText: 'رقم الفاتورة / المستند'),
+          ),
+          TextField(
+            controller: _billDate,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () => _pickParentDate(_billDate),
+            decoration: const InputDecoration(labelText: 'تاريخ الفاتورة', suffixIcon: Icon(Icons.calendar_today)),
+          ),
+          TextField(
+            controller: _dueDate,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () => _pickParentDate(_dueDate),
+            decoration: const InputDecoration(labelText: 'تاريخ الاستحقاق', suffixIcon: Icon(Icons.calendar_today)),
+          ),
+          DropdownButtonFormField<String>(
+            initialValue: _isOpening,
+            decoration: const InputDecoration(labelText: 'قيد افتتاحي؟'),
+            items: const [
+              DropdownMenuItem(value: 'No', child: Text('لا')),
+              DropdownMenuItem(value: 'Yes', child: Text('نعم')),
+            ],
+            onChanged: _saving || _submitting ? null : (value) {
+              if (value != null) setState(() => _isOpening = value);
+            },
+          ),
+          TextFormField(
+            controller: _modeOfPayment,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () async {
+              final selected = await _chooseJournalReference(
+                doctype: 'Mode of Payment',
+                label: 'طريقة الدفع',
+                current: _modeOfPayment.text,
+              );
+              if (selected != null && mounted) setState(() => _modeOfPayment.text = selected);
+            },
+            decoration: const InputDecoration(labelText: 'طريقة الدفع', suffixIcon: Icon(Icons.search)),
+          ),
+          TextField(
+            controller: _payToReceivedFrom,
+            enabled: !_saving && !_submitting,
+            decoration: const InputDecoration(labelText: 'الدفع إلى / الاستلام من'),
+          ),
+        ],
+      ),
       TextField(
         controller: _accountSearch,
         enabled: !_accountsLoading && !_saving && !_submitting,
