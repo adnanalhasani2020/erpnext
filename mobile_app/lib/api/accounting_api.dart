@@ -620,6 +620,24 @@ mixin AccountingApiMixin on _FrappeApiCore {
                referenceDoc[expectedPartyField] != party)) {
             throw FormatException('الطرف المحدد لا يطابق الطرف المرتبط بالمستند المرجعي $referenceName.');
           }
+          final isSubmittedReference = referenceDoc['docstatus'] == 1 ||
+              referenceDoc['docstatus']?.toString() == '1';
+          if (expectedPartyType.isNotEmpty && !isSubmittedReference) {
+            throw FormatException('المستند المرجعي $referenceName غير معتمد في ERPNext.');
+          }
+          if (referenceType == 'Sales Invoice' || referenceType == 'Purchase Invoice') {
+            final ledgerField = referenceType == 'Sales Invoice' ? 'debit_to' : 'credit_to';
+            final outstanding = double.tryParse(referenceDoc['outstanding_amount']?.toString() ?? '') ?? 0;
+            if (referenceDoc[ledgerField] != account || outstanding <= 0) {
+              throw FormatException('الفاتورة المرجعية $referenceName لا تخص الحساب المحدد أو لا يوجد لها رصيد مستحق.');
+            }
+          }
+          if (referenceType == 'Sales Order' || referenceType == 'Purchase Order') {
+            final billed = double.tryParse(referenceDoc['per_billed']?.toString() ?? '') ?? 0;
+            if (billed >= 100) {
+              throw FormatException('أمر البيع أو الشراء $referenceName مكتمل الفوترة ولا يقبل مرجعاً جديداً.');
+            }
+          }
         }
         final referenceDueDate = row['reference_due_date']?.toString().trim() ?? '';
         if (referenceDueDate.isNotEmpty) {
