@@ -301,7 +301,38 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
     return selected;
   }
 
+  bool get _usesMetadataReport => !const {
+    'Profit and Loss Statement',
+    'Balance Sheet',
+    'Cash Flow',
+    'Bank Reconciliation Statement',
+  }.contains(_standardReportName);
+
   Future<void> _loadStandardReport() async {
+    if (_usesMetadataReport) {
+      final selectedCompany = _company?.trim() ?? '';
+      if (selectedCompany.isEmpty) {
+        setState(() => _standardError = 'حدد الشركة قبل فتح التقرير.');
+        return;
+      }
+      setState(() {
+        _standardLoading = true;
+        _standardError = null;
+      });
+      try {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => WorkspaceReportPage(
+            api: widget.api,
+            companies: widget.companies,
+            reportName: _standardReportName,
+            initialFilters: {'company': selectedCompany},
+          ),
+        ));
+      } finally {
+        if (mounted) setState(() => _standardLoading = false);
+      }
+      return;
+    }
     if (_company == null || _company!.trim().isEmpty) {
       setState(() => _standardError = 'حدد الشركة قبل تشغيل التقرير.');
       return;
@@ -603,7 +634,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
             icon: const Icon(Icons.event),
             label: Text('تاريخ كشف البنك: ' + _reportDate(_reportTo)),
           )
-        else
+        else if (!_usesMetadataReport)
           Row(
             children: [
               Expanded(
@@ -657,7 +688,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         FilledButton.icon(
           onPressed: _standardLoading ? null : _loadStandardReport,
           icon: const Icon(Icons.play_arrow),
-          label: const Text('تشغيل التقرير'),
+          label: Text(_usesMetadataReport ? 'فتح التقرير وفلاتره' : 'تشغيل التقرير'),
         ),
         if (_standardLoading) const LinearProgressIndicator(),
         if (_standardError != null)
