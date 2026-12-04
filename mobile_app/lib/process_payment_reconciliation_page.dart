@@ -176,6 +176,115 @@ class _ProcessPaymentReconciliationPageState
     return null;
   }
 
+  Future<String?> _chooseProcessReference({
+    required String doctype,
+    required String label,
+    String? current,
+    Set<String> accountTypes = const {},
+  }) async {
+    final company = _company;
+    if (company == null || company.isEmpty) return null;
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = doctype == 'Account'
+              ? await widget.api.fetchAccountingAccounts(company: company, search: query.text, start: more ? offset : 0)
+              : await widget.api.fetchMasterDataRows(doctype: doctype, search: query.text, start: more ? offset : 0);
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((row) {
+                if (row['disabled'] == 1 || row['disabled'] == true) return false;
+                if (row['company'] != null && row['company'].toString() != company) return false;
+                if (doctype == 'Employee' && row['status']?.toString() != 'Active') return false;
+                if ((doctype == 'Account' || doctype == 'Cost Center') &&
+                    (row['is_group'] == 1 || row['is_group'] == true)) return false;
+                if (doctype == 'Account' && accountTypes.isNotEmpty &&
+                    !accountTypes.contains(row['account_type']?.toString())) return false;
+                return true;
+              }).toList(growable: false);
+              if (more) {
+                final known = results.map((row) => row['name']).toSet();
+                results.addAll(eligible.where((row) => !known.contains(row['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == (doctype == 'Account' ? 200 : FrappeApi.pageSize);
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار $label', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل النتائج'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد نتائج مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final row = results[index];
+                          final id = row['name']?.toString() ?? '';
+                          final display = (row['customer_name'] ?? row['supplier_name'] ??
+                            row['employee_name'] ?? row['account_name'] ??
+                            row['cost_center_name'] ?? id).toString();
+                          return ListTile(
+                            title: Text(display),
+                            subtitle: Text(id),
+                            trailing: current == id ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل نتائج إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<void> _loadPartyAccounts() async {
     final company = _company;
     final party = _party.text.trim();
@@ -607,35 +716,92 @@ class _ProcessPaymentReconciliationPageState
                 const SizedBox(height: 8),
                 TextField(
                   controller: _party,
+                  readOnly: true,
                   enabled: !_saving && !_loadingPartyAccounts,
                   decoration: InputDecoration(
-                    labelText: 'رمز الطرف',
+                    labelText: 'الطرف',
                     suffixIcon: IconButton(
-                      tooltip: 'جلب حسابات الطرف من ERPNext',
-                      onPressed: _saving || _loadingPartyAccounts ? null : _loadPartyAccounts,
+                      tooltip: 'اختيار الطرف من ERPNext',
+                      onPressed: _saving || _loadingPartyAccounts ? null : () async {
+                        final selected = await _chooseProcessReference(
+                          doctype: _partyType,
+                          label: _partyType == 'Customer' ? 'العميل' : _partyType == 'Supplier' ? 'المورد' : 'الموظف',
+                          current: _party.text,
+                        );
+                        if (selected != null && mounted) {
+                          setState(() {
+                            _party.text = selected;
+                            _receivableAccount.clear();
+                            _advanceAccount.clear();
+                          });
+                          _loadPartyAccounts();
+                        }
+                      },
                       icon: _loadingPartyAccounts
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.manage_search),
+                          : const Icon(Icons.search),
                     ),
                   ),
-                  onSubmitted: (_) => _loadPartyAccounts(),
-                  onChanged: (_) {
-                    if (_receivableAccount.text.isNotEmpty || _advanceAccount.text.isNotEmpty) {
-                      setState(() {
-                        _receivableAccount.clear();
-                        _advanceAccount.clear();
-                      });
-                    }
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _receivableAccount,
+                  readOnly: true,
+                  decoration: const InputDecoration(labelText: 'حساب الذمم', suffixIcon: Icon(Icons.search)),
+                  onTap: _saving ? null : () async {
+                    final selected = await _chooseProcessReference(
+                      doctype: 'Account',
+                      label: 'حساب الذمم',
+                      current: _receivableAccount.text,
+                      accountTypes: {_partyType == 'Supplier' ? 'Payable' : 'Receivable'},
+                    );
+                    if (selected != null) setState(() => _receivableAccount.text = selected);
                   },
                 ),
                 const SizedBox(height: 8),
-                TextField(controller: _receivableAccount, decoration: const InputDecoration(labelText: 'حساب الذمم')),
+                TextField(
+                  controller: _advanceAccount,
+                  readOnly: true,
+                  decoration: const InputDecoration(labelText: 'حساب الدفعات المقدمة (اختياري)', suffixIcon: Icon(Icons.search)),
+                  onTap: _saving ? null : () async {
+                    final selected = await _chooseProcessReference(
+                      doctype: 'Account',
+                      label: 'حساب الدفعات المقدمة',
+                      current: _advanceAccount.text,
+                      accountTypes: {_partyType == 'Supplier' ? 'Payable' : 'Receivable'},
+                    );
+                    if (selected != null) setState(() => _advanceAccount.text = selected);
+                  },
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: _advanceAccount, decoration: const InputDecoration(labelText: 'حساب الدفعات المقدمة (اختياري)')),
+                TextField(
+                  controller: _bankCashAccount,
+                  readOnly: true,
+                  decoration: const InputDecoration(labelText: 'حساب البنك/الصندوق (اختياري)', suffixIcon: Icon(Icons.search)),
+                  onTap: _saving ? null : () async {
+                    final selected = await _chooseProcessReference(
+                      doctype: 'Account',
+                      label: 'حساب البنك أو الصندوق',
+                      current: _bankCashAccount.text,
+                      accountTypes: {'Bank', 'Cash'},
+                    );
+                    if (selected != null) setState(() => _bankCashAccount.text = selected);
+                  },
+                ),
                 const SizedBox(height: 8),
-                TextField(controller: _bankCashAccount, decoration: const InputDecoration(labelText: 'حساب البنك/الصندوق (اختياري)')),
-                const SizedBox(height: 8),
-                TextField(controller: _costCenter, decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)')),
+                TextField(
+                  controller: _costCenter,
+                  readOnly: true,
+                  decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)', suffixIcon: Icon(Icons.search)),
+                  onTap: _saving ? null : () async {
+                    final selected = await _chooseProcessReference(
+                      doctype: 'Cost Center',
+                      label: 'مركز التكلفة',
+                      current: _costCenter.text,
+                    );
+                    if (selected != null) setState(() => _costCenter.text = selected);
+                  },
+                ),
                 const SizedBox(height: 8),
                 _dateField(_invoiceFrom, 'الفواتير من تاريخ'),
                 const SizedBox(height: 8),
