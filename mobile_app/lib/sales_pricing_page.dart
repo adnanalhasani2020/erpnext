@@ -833,10 +833,15 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                 children: [
                   TextFormField(
                     controller: item,
+                    readOnly: true,
                     enabled: existing == null,
-                    decoration: const InputDecoration(labelText: 'رمز الصنف'),
+                    decoration: const InputDecoration(labelText: 'الصنف', suffixIcon: Icon(Icons.search)),
+                    onTap: existing != null ? null : () async {
+                      final selected = await _chooseSalesReference(doctype: 'Item', label: 'الصنف', current: item.text);
+                      if (selected != null) item.text = selected;
+                    },
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'رمز الصنف مطلوب'
+                        ? 'اختر الصنف من ERPNext'
                         : null,
                   ),
                   TextFormField(
@@ -853,11 +858,21 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                   ),
                   TextFormField(
                     controller: currency,
-                    decoration: const InputDecoration(labelText: 'العملة'),
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'العملة', suffixIcon: Icon(Icons.search)),
+                    onTap: () async {
+                      final selected = await _chooseSalesReference(doctype: 'Currency', label: 'العملة', current: currency.text);
+                      if (selected != null) currency.text = selected;
+                    },
                   ),
                   TextFormField(
                     controller: uom,
-                    decoration: const InputDecoration(labelText: 'وحدة القياس (اختياري)'),
+                    readOnly: true,
+                    decoration: const InputDecoration(labelText: 'وحدة القياس (اختياري)', suffixIcon: Icon(Icons.search)),
+                    onTap: () async {
+                      final selected = await _chooseSalesReference(doctype: 'UOM', label: 'وحدة القياس', current: uom.text);
+                      if (selected != null) uom.text = selected;
+                    },
                   ),
                   TextFormField(
                     controller: validFrom,
