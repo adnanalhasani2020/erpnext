@@ -55,6 +55,8 @@ void main() {
     } finally {
       await server.close(force: true);
     }
+  });
+
   test('searches item, accounting and operational link references from ERPNext', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final seen = <String>{};
@@ -85,22 +87,72 @@ void main() {
     });
     api.configure('http://127.0.0.1:${server.port}');
     try {
-      for (final doctype in [
+      const doctypes = [
         'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
-        'Cost Center', 'Project', 'Department', 'Designation', 'Leave Type', 'Account',
-        'Company', 'Sales Partner', 'Campaign',
-        'Company', 'Sales Partner', 'Campaign',
-      ]) {
+        'Cost Center', 'Project', 'Department', 'Designation', 'Leave Type',
+        'Account', 'Company', 'Sales Partner', 'Campaign',
+      ];
+      for (final doctype in doctypes) {
         final rows = await api.fetchMasterDataRows(doctype: doctype, search: 'test');
         expect(rows, hasLength(1), reason: doctype);
       }
-      expect(seen, containsAll({
-        'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
-        'Cost Center', 'Project', 'Department', 'Designation', 'Leave Type', 'Account',
-      }));
+      expect(seen, containsAll(doctypes));
     } finally {
       await server.close(force: true);
     }
   });
+
+  test('customer and supplier directory responses retain ERPNext contact details', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      final doctype = request.uri.pathSegments.last;
+      final fields = request.uri.queryParameters['fields'] ?? '';
+      if (doctype == 'Customer') {
+        expect(fields, contains('mobile_no'));
+        expect(fields, contains('default_currency'));
+        request.response.write(jsonEncode({'data': [{
+          'name': 'CUST-1',
+          'customer_name': 'Customer One',
+          'customer_type': 'Company',
+          'customer_group': 'Commercial',
+          'territory': 'Yemen',
+          'mobile_no': '777000000',
+          'email_id': 'customer@example.test',
+          'default_currency': 'YER',
+          'default_price_list': 'Standard Selling',
+          'tax_id': 'TAX-1',
+        }]}));
+      } else if (doctype == 'Supplier') {
+        expect(fields, contains('country'));
+        expect(fields, contains('email_id'));
+        request.response.write(jsonEncode({'data': [{
+          'name': 'SUP-1',
+          'supplier_name': 'Supplier One',
+          'supplier_group': 'Local',
+          'supplier_type': 'Company',
+          'country': 'Yemen',
+          'mobile_no': '777111111',
+          'email_id': 'supplier@example.test',
+          'tax_id': 'TAX-2',
+        }]}));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write(jsonEncode({'message': 'Unexpected doctype'}));
+      }
+      await request.response.close();
+    });
+    api.configure('http://127.0.0.1:${server.port}');
+    try {
+      final customers = await api.fetchCustomers();
+      final suppliers = await api.fetchSuppliers();
+      expect(customers.single.mobile, '777000000');
+      expect(customers.single.currency, 'YER');
+      expect(customers.single.priceList, 'Standard Selling');
+      expect(suppliers.single.country, 'Yemen');
+      expect(suppliers.single.email, 'supplier@example.test');
+    } finally {
+      await server.close(force: true);
+    }
   });
 }
