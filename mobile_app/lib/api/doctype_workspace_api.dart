@@ -74,7 +74,7 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
           final workspaceName = name;
           final workspaceTitle = (document['title'] ?? row['title'] ?? '').toString();
           core.Map<String, dynamic>? sidebar;
-          for (final key in [workspaceName, workspaceTitle, workspaceModule]) {
+          for (final key in [workspaceName, workspaceTitle]) {
             final candidate = moduleSidebars[key];
             if (candidate is core.Map<String, dynamic> && candidate['items'] is List) {
               sidebar = candidate;
