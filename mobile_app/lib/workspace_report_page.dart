@@ -341,6 +341,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     var displayFields = <String>[];
     var loading = false;
     var dialogOpen = true;
+    var initialSearchStarted = false;
     String? error;
 
     final result = await showDialog<List<String>>(
@@ -369,7 +370,8 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
             if (dialogOpen && mounted) refresh(() => loading = false);
           }
 
-          if (rows.isEmpty && !loading && error == null) {
+          if (!initialSearchStarted) {
+            initialSearchStarted = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (dialogOpen && mounted) search();
             });
@@ -495,9 +497,20 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         );
       }
       final rawTarget = filter['options']?.toString() ?? '';
-      final linkTarget = _values.containsKey(rawTarget)
+      var linkTarget = _values.containsKey(rawTarget)
           ? _values[rawTarget]?.toString() ?? ''
           : rawTarget;
+      // Sales and Purchase Analytics use the selected tree_type as the
+      // dynamic entity DocType while their get_data callback remains server JS.
+      if (linkTarget.isEmpty && fieldname == 'entity') {
+        final treeType = _values['tree_type']?.toString() ?? '';
+        if (const {
+          'Customer Group', 'Customer', 'Item Group', 'Item', 'Territory',
+          'Supplier Group', 'Supplier',
+        }.contains(treeType)) {
+          linkTarget = treeType;
+        }
+      }
       return InputDecorator(
         decoration: InputDecoration(
           labelText: label,
