@@ -109,4 +109,39 @@ void main() {
     }
   });
 
+
+  test('restores shared Sales and Purchase Trends filter definitions', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      final reportName = request.uri.queryParameters['report_name'] ?? '';
+      final script = reportName.startsWith('Sales')
+          ? 'frappe.query_reports["Sales Invoice Trends"] = $.extend({}, erpnext.sales_trends_filters);'
+          : 'frappe.query_reports["Purchase Invoice Trends"] = $.extend({}, erpnext.purchase_trends_filters);';
+      request.response.write(jsonEncode({'message': {'filters': [], 'script': script}}));
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:' + server.port.toString());
+    try {
+      final sales = await api.fetchWorkspaceReportDefinition(reportName: 'Sales Invoice Trends');
+      final purchase = await api.fetchWorkspaceReportDefinition(reportName: 'Purchase Invoice Trends');
+      final salesFilters = sales['filters'] as List;
+      final purchaseFilters = purchase['filters'] as List;
+      expect(salesFilters.map((filter) => filter['fieldname']), containsAll([
+        'company', 'period', 'based_on', 'group_by', 'fiscal_year', 'item_code',
+      ]));
+      expect(purchaseFilters.map((filter) => filter['fieldname']), containsAll([
+        'company', 'period', 'based_on', 'group_by', 'fiscal_year', 'item_code',
+      ]));
+      expect(salesFilters.firstWhere((filter) => filter['fieldname'] == 'based_on')['options'],
+        contains({'value': 'Customer', 'label': 'Customer'}));
+      expect(purchaseFilters.firstWhere((filter) => filter['fieldname'] == 'based_on')['options'],
+        contains({'value': 'Supplier', 'label': 'Supplier'}));
+      expect(purchaseFilters.firstWhere((filter) => filter['fieldname'] == 'company')['reqd'], 1);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
 }
