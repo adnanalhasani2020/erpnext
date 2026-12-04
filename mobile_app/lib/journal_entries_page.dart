@@ -21,15 +21,24 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
   final _postingFrom = TextEditingController();
   final _postingTo = TextEditingController();
   final _accountSearch = TextEditingController();
+  final _chequeNo = TextEditingController();
+  final _chequeDate = TextEditingController();
+  final _billNo = TextEditingController();
+  final _billDate = TextEditingController();
+  final _dueDate = TextEditingController();
+  final _modeOfPayment = TextEditingController();
+  final _payToReceivedFrom = TextEditingController();
+  String _entryVoucherType = 'Journal Entry';
+  String _isOpening = 'No';
   String? _voucherType;
-  static const _voucherTypes = <String>[
-    'Journal Entry', 'Inter Company Journal Entry', 'Bank Entry', 'Cash Entry',
-    'Credit Card Entry', 'Debit Note', 'Credit Note', 'Contra Entry', 'Excise Entry',
-    'Write Off Entry', 'Opening Entry', 'Depreciation Entry', 'Asset Disposal',
-    'Periodic Accounting Entry', 'Exchange Rate Revaluation', 'Exchange Gain Or Loss',
-    'Deferred Revenue', 'Deferred Expense',
-  ];
+  List<String> _voucherTypes = const [];
+  List<String> _openingOptions = const [];
+  List<String> _advanceOptions = const [];
+  bool _voucherTypesLoading = false;
   List<core.Map<String, dynamic>> _accountOptions = [];
+  List<String> _referenceTypes = const [];
+  List<core.Map<String, dynamic>> _partyTypeRows = const [];
+  bool _referenceTypesLoading = false;
   bool _accountsLoading = false;
   String? _accountError;
   int _accountRequestId = 0;
@@ -47,6 +56,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     super.initState();
     _company = widget.companies.isEmpty ? null : widget.companies.first.name;
     _loadAccounts();
+    _loadReferenceTypes();
+    _loadPartyTypes();
+    _loadVoucherTypes();
     _load();
   }
 
@@ -55,6 +67,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     _accountRequestId++;
     _date.dispose(); _remark.dispose(); _search.dispose();
     _postingFrom.dispose(); _postingTo.dispose(); _accountSearch.dispose();
+    _chequeNo.dispose(); _chequeDate.dispose(); _billNo.dispose();
+    _billDate.dispose(); _dueDate.dispose(); _modeOfPayment.dispose();
+    _payToReceivedFrom.dispose();
     for (final line in _lines) { line.dispose(); }
     super.dispose();
   }
@@ -63,6 +78,18 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       '${value.year.toString().padLeft(4, '0')}-'
       '${value.month.toString().padLeft(2, '0')}-'
       '${value.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickParentDate(TextEditingController controller) async {
+    final initial = DateTime.tryParse(controller.text.trim()) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => controller.text = _postingDateString(picked));
+  }
 
   Future<void> _pickPostingDate() async {
     final initial = DateTime.tryParse(_date.text.trim()) ?? DateTime.now();
@@ -77,6 +104,108 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       _date.text = _postingDateString(picked);
       _error = null;
     });
+  }
+
+
+  Future<void> _loadVoucherTypes() async {
+    setState(() => _voucherTypesLoading = true);
+    try {
+      final meta = await widget.api.fetchDocTypeMeta('Journal Entry');
+      final fields = (meta['fields'] as List? ?? const []).whereType<core.Map>();
+      String optionsFor(String fieldname) => fields
+          .where((field) => field['fieldname'] == fieldname)
+          .map((field) => field['options']?.toString() ?? '')
+          .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+      List<String> parseOptions(String raw) => raw.split('\n')
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final options = parseOptions(optionsFor('voucher_type'));
+      final openingOptions = parseOptions(optionsFor('is_opening'));
+      if (mounted) setState(() {
+        _voucherTypes = options;
+        _openingOptions = openingOptions;
+        if (!_voucherTypes.contains(_entryVoucherType)) {
+          _entryVoucherType = _voucherTypes.contains('Journal Entry')
+              ? 'Journal Entry'
+              : (_voucherTypes.isEmpty ? 'Journal Entry' : _voucherTypes.first);
+        }
+        if (_voucherType != null && !_voucherTypes.contains(_voucherType)) {
+          _voucherType = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _voucherTypes = const [];
+        _openingOptions = const [];
+      });
+    } finally {
+      if (mounted) setState(() => _voucherTypesLoading = false);
+    }
+  }
+
+  Future<void> _loadReferenceTypes() async {
+    setState(() => _referenceTypesLoading = true);
+    try {
+      final meta = await widget.api.fetchDocTypeMeta('Journal Entry Account');
+      final fields = (meta['fields'] as List? ?? const [])
+          .whereType<core.Map>()
+          .toList(growable: false);
+      String optionsFor(String fieldname) => fields
+          .where((field) => field['fieldname'] == fieldname)
+          .map((field) => field['options']?.toString() ?? '')
+          .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+      List<String> parseOptions(String raw) => raw.split('\n')
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      final references = parseOptions(optionsFor('reference_type'));
+      final advanceOptions = parseOptions(optionsFor('is_advance'));
+      if (mounted) setState(() {
+        _referenceTypes = references;
+        _advanceOptions = advanceOptions;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _referenceTypes = const [];
+        _advanceOptions = const [];
+      });
+    } finally {
+      if (mounted) setState(() => _referenceTypesLoading = false);
+    }
+  }
+
+  Future<void> _loadPartyTypes() async {
+    try {
+      final rows = await widget.api.fetchDocTypeRows(
+        doctype: 'Party Type',
+        fields: const ['name', 'account_type'],
+        searchFields: const ['name'],
+      );
+      if (!mounted) return;
+      setState(() => _partyTypeRows = rows);
+    } catch (_) {
+      if (mounted) setState(() => _partyTypeRows = const []);
+    }
+  }
+
+  List<String> _partyTypesFor(_JournalLine line) {
+    final account = _accountOptions.where(
+      (row) => row['name']?.toString() == line.account.text.trim(),
+    );
+    if (account.isEmpty) return const [];
+    final accountType = account.first['account_type']?.toString() ?? '';
+    if (accountType.isEmpty) return const [];
+    return _partyTypeRows.where((row) {
+      final partyAccountType = row['account_type']?.toString() ?? '';
+      return partyAccountType == accountType ||
+          (row['name'] == 'Employee' &&
+              const {'Receivable', 'Payable'}.contains(accountType));
+    }).map((row) => row['name']?.toString() ?? '')
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
   }
 
   Future<void> _loadAccounts() async {
@@ -176,6 +305,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     for (final line in _lines) { line.dispose(); }
     _lines..clear()..addAll([_JournalLine(), _JournalLine()]);
     _editing = null; _remark.clear();
+    _entryVoucherType = 'Journal Entry';
+    _isOpening = 'No';
+    _chequeNo.clear(); _chequeDate.clear(); _billNo.clear();
+    _billDate.clear(); _dueDate.clear(); _modeOfPayment.clear();
+    _payToReceivedFrom.clear();
     _date.text = DateTime.now().toIso8601String().substring(0, 10);
     setState(() {});
   }
@@ -198,6 +332,14 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             exchangeRate: (item['exchange_rate'] ?? '1').toString(),
             costCenter: item['cost_center']?.toString() ?? '',
             project: item['project']?.toString() ?? '',
+            bankAccount: item['bank_account']?.toString() ?? '',
+            referenceDueDate: item['reference_due_date']?.toString() ?? '',
+            isAdvance: item['is_advance']?.toString() ?? 'No',
+            userRemark: item['user_remark']?.toString() ?? '',
+            partyType: item['party_type']?.toString() ?? '',
+            party: item['party']?.toString() ?? '',
+            referenceType: item['reference_type']?.toString() ?? '',
+            referenceName: item['reference_name']?.toString() ?? '',
           ));
         }
       }
@@ -206,6 +348,15 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
         _editing = doc['name'].toString();
         _date.text = doc['posting_date']?.toString() ?? _date.text;
         _remark.text = doc['user_remark']?.toString() ?? '';
+        _entryVoucherType = doc['voucher_type']?.toString() ?? 'Journal Entry';
+        _chequeNo.text = doc['cheque_no']?.toString() ?? '';
+        _chequeDate.text = doc['cheque_date']?.toString() ?? '';
+        _billNo.text = doc['bill_no']?.toString() ?? '';
+        _billDate.text = doc['bill_date']?.toString() ?? '';
+        _dueDate.text = doc['due_date']?.toString() ?? '';
+        _modeOfPayment.text = doc['mode_of_payment']?.toString() ?? '';
+        _payToReceivedFrom.text = doc['pay_to_recd_from']?.toString() ?? '';
+        _isOpening = doc['is_opening']?.toString() ?? 'No';
       });
     } catch (e) { if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', '')); }
     finally { if (mounted) setState(() => _loading = false); }
@@ -217,9 +368,21 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     try {
       final result = await widget.api.saveJournalEntryDraft(
         name: _editing, company: _company!, postingDate: _date.text.trim(),
-        remark: _remark.text, accounts: _lines.map((e) => {
+        remark: _remark.text, voucherType: _entryVoucherType,
+        chequeNo: _chequeNo.text, chequeDate: _chequeDate.text,
+        billNo: _billNo.text, billDate: _billDate.text, dueDate: _dueDate.text,
+        isOpening: _isOpening, modeOfPayment: _modeOfPayment.text,
+        payToReceivedFrom: _payToReceivedFrom.text,
+        accounts: _lines.map((e) => {
           'account': e.account.text, 'debit': _amount(e.debit.text), 'credit': _amount(e.credit.text),
-          'cost_center': e.costCenter.text, 'project': e.project.text, 'exchange_rate': _amount(e.exchangeRate.text),
+          'cost_center': e.costCenter.text, 'project': e.project.text,
+          'bank_account': e.bankAccount.text,
+          'reference_due_date': e.referenceDueDate.text,
+          'is_advance': e.isAdvance,
+          'user_remark': e.userRemark.text,
+          'exchange_rate': _amount(e.exchangeRate.text),
+          'party_type': e.partyType, 'party': e.party.text,
+          'reference_type': e.referenceType, 'reference_name': e.referenceName.text,
         }).toList(),
       );
       if (!mounted) return;
@@ -228,6 +391,19 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       await _load();
     } catch (e) { if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', '')); }
     finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  void _openJournalEntryDetails(core.Map<String, dynamic> row) {
+    final name = row['name']?.toString().trim() ?? '';
+    if (name.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WorkspaceNativeDestinationPage(
+        api: widget.api,
+        title: 'القيد • $name',
+        linkType: 'DocTypeDocument',
+        target: 'Journal Entry|$name',
+      ),
+    ));
   }
 
   Future<void> _submit(core.Map<String, dynamic> row) async {
@@ -306,11 +482,78 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     }
   }
 
+  List<List<dynamic>> _journalReferenceFilters(_JournalLine line) {
+    final doctype = line.referenceType;
+    final filters = <List<dynamic>>[
+      ['docstatus', '=', 1],
+    ];
+    if (doctype == 'Sales Invoice' || doctype == 'Purchase Invoice') {
+      filters.add(['outstanding_amount', '!=', 0]);
+      if (line.costCenter.text.trim().isNotEmpty) {
+        filters.add(['cost_center', 'in', ['', line.costCenter.text.trim()]]);
+      }
+      filters.add([
+        doctype == 'Sales Invoice' ? 'debit_to' : 'credit_to',
+        '=',
+        line.account.text.trim(),
+      ]);
+    } else if (doctype == 'Sales Order' || doctype == 'Purchase Order') {
+      filters.add(['per_billed', '<', 100]);
+    }
+    if (line.partyType.isNotEmpty && line.party.text.trim().isNotEmpty) {
+      if (doctype.startsWith('Sales')) {
+        filters.add(['customer', '=', line.party.text.trim()]);
+      } else if (doctype.startsWith('Purchase')) {
+        filters.add(['supplier', '=', line.party.text.trim()]);
+      }
+    }
+    return filters;
+  }
+
+  Future<void> _pickJournalLineDate(_JournalLine line) async {
+    final current = DateTime.tryParse(line.referenceDueDate.text) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => line.referenceDueDate.text = _postingDateString(picked));
+  }
+
   Future<String?> _chooseJournalReference({
     required String doctype,
     required String label,
     String? current,
+    String? account,
+    String? party,
+    List<List<dynamic>> additionalFilters = const [],
   }) async {
+    final isMasterReference = const {
+      'Cost Center', 'Project', 'Customer', 'Supplier', 'Employee',
+    }.contains(doctype);
+    var referenceHasCompany = false;
+    var referenceHasDisabled = false;
+    var referenceHasEnabled = false;
+    var referenceHasGroup = false;
+    var referenceHasStatus = false;
+    if (!isMasterReference) {
+      try {
+        final meta = await widget.api.fetchDocTypeMeta(doctype);
+        final metadataFields = (meta['fields'] as List? ?? const [])
+            .whereType<core.Map>()
+            .map((field) => field['fieldname']?.toString() ?? '')
+            .toSet();
+        referenceHasCompany = metadataFields.contains('company');
+        referenceHasDisabled = metadataFields.contains('disabled');
+        referenceHasEnabled = metadataFields.contains('enabled');
+        referenceHasGroup = metadataFields.contains('is_group');
+        referenceHasStatus = metadataFields.contains('status');
+      } catch (_) {
+        // Keep the safe name-only search when metadata is not readable.
+      }
+    }
     final query = TextEditingController();
     final selected = await showModalBottomSheet<String>(
       context: context,
@@ -328,17 +571,61 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
           if (loading || (more && !hasMore)) return;
           refresh(() { loading = true; loadError = null; });
           try {
-            final page = await widget.api.fetchMasterDataRows(
-              doctype: doctype,
-              search: query.text,
-              start: more ? offset : 0,
-            );
+            final page = doctype == 'Journal Entry'
+                ? await widget.api.fetchJournalEntryReferenceOptions(
+                    account: account ?? '',
+                    party: party,
+                    search: query.text,
+                    start: more ? offset : 0,
+                  )
+                : isMasterReference
+                    ? await widget.api.fetchMasterDataRows(
+                        doctype: doctype,
+                        search: query.text,
+                        start: more ? offset : 0,
+                      )
+                    : await widget.api.fetchDocTypeRows(
+                    doctype: doctype,
+                    fields: doctype == 'Bank Account'
+                        ? const ['name', 'company', 'account', 'is_company_account', 'disabled', 'account_name', 'bank']
+                        : [
+                            'name',
+                            if (referenceHasCompany) 'company',
+                            if (referenceHasDisabled) 'disabled',
+                            if (referenceHasEnabled) 'enabled',
+                            if (referenceHasGroup) 'is_group',
+                            if (referenceHasStatus) 'status',
+                          ],
+                    search: query.text,
+                    searchFields: doctype == 'Bank Account'
+                        ? const ['name', 'account_name', 'bank']
+                        : const ['name'],
+                    filters: [
+                      if (referenceHasCompany && _company != null)
+                        ['company', '=', _company],
+                      ...additionalFilters,
+                      if (doctype == 'Bank Account') ...[
+                        ['account', '=', account ?? ''],
+                        ['is_company_account', '=', 1],
+                        ['disabled', '=', 0],
+                      ] else ...[
+                        if (referenceHasDisabled) ['disabled', '=', 0],
+                        if (referenceHasEnabled) ['enabled', '=', 1],
+                      ],
+                    ],
+                    start: more ? offset : 0,
+                  );
             if (!sheetContext.mounted) return;
             refresh(() {
               final eligible = page.where((row) =>
                 (row['company'] == null || row['company']?.toString() == _company) &&
                 row['disabled'] != 1 && row['disabled'] != true &&
-                (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true))
+                row['enabled'] != 0 && row['enabled'] != false &&
+                (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true)) &&
+                (doctype != 'Employee' || row['status'] == null || row['status'] == 'Active') &&
+                (doctype != 'Bank Account' ||
+                    ((row['is_company_account'] == 1 || row['is_company_account'] == true) &&
+                     row['account']?.toString() == account))
               ).toList(growable: false);
               if (more) {
                 final known = results.map((row) => row['name']).toSet();
@@ -382,7 +669,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                         itemBuilder: (context, index) {
                           final row = results[index];
                           final id = row['name']?.toString() ?? '';
-                          final display = (row['cost_center_name'] ?? row['project_name'] ?? id).toString();
+                          final display = (row['description'] ?? row['cost_center_name'] ?? row['project_name'] ?? id).toString();
                           return ListTile(
                             title: Text(display),
                             subtitle: Text(id),
@@ -422,6 +709,105 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       const SizedBox(height: 12),
       Text(_editing == null ? 'إنشاء قيد جديد' : 'تعديل المسودة $_editing', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 10),
+      DropdownButtonFormField<String>(
+        key: ValueKey('journal-entry-voucher-type-' + _entryVoucherType + '-' + _voucherTypes.join('|')),
+        initialValue: _voucherTypes.contains(_entryVoucherType) ? _entryVoucherType : null,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'نوع القيد'),
+        items: _voucherTypes.map((value) => DropdownMenuItem(
+          value: value,
+          child: Text(value, overflow: TextOverflow.ellipsis),
+        )).toList(),
+        onChanged: _saving || _submitting || _voucherTypesLoading
+            ? null
+            : (value) {
+                if (value != null) setState(() => _entryVoucherType = value);
+              },
+      ),
+      if (_entryVoucherType == 'Bank Entry') ...[
+        TextField(
+          controller: _chequeNo,
+          enabled: !_saving && !_submitting,
+          decoration: const InputDecoration(labelText: 'رقم الشيك / المرجع البنكي *'),
+        ),
+        TextField(
+          controller: _chequeDate,
+          readOnly: true,
+          enabled: !_saving && !_submitting,
+          onTap: _saving || _submitting ? null : () => _pickParentDate(_chequeDate),
+          decoration: const InputDecoration(
+            labelText: 'تاريخ الشيك *',
+            suffixIcon: Icon(Icons.calendar_today),
+          ),
+        ),
+      ],
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: const Text('تفاصيل القيد الإضافية'),
+        subtitle: Text([
+          if (_billNo.text.isNotEmpty) 'فاتورة: ' + _billNo.text,
+          if (_modeOfPayment.text.isNotEmpty) 'طريقة الدفع: ' + _modeOfPayment.text,
+        ].join(' • ')),
+        children: [
+          TextField(
+            controller: _billNo,
+            enabled: !_saving && !_submitting,
+            decoration: const InputDecoration(labelText: 'رقم الفاتورة / المستند'),
+          ),
+          TextField(
+            controller: _billDate,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () => _pickParentDate(_billDate),
+            decoration: const InputDecoration(labelText: 'تاريخ الفاتورة', suffixIcon: Icon(Icons.calendar_today)),
+          ),
+          TextField(
+            controller: _dueDate,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () => _pickParentDate(_dueDate),
+            decoration: const InputDecoration(labelText: 'تاريخ الاستحقاق', suffixIcon: Icon(Icons.calendar_today)),
+          ),
+          DropdownButtonFormField<String>(
+            key: ValueKey('journal-is-opening-$_isOpening-${_openingOptions.join('|')}'),
+            initialValue: _openingOptions.contains(_isOpening) ? _isOpening : null,
+            decoration: InputDecoration(
+              labelText: 'قيد افتتاحي؟',
+              helperText: _openingOptions.isEmpty
+                  ? 'خيارات القيد الافتتاحي غير متاحة من تعريف ERPNext.'
+                  : null,
+            ),
+            items: _openingOptions.map((value) => DropdownMenuItem(
+              value: value,
+              child: Text(value == 'Yes' ? 'نعم' : value == 'No' ? 'لا' : value),
+            )).toList(),
+            onChanged: _saving || _submitting || _openingOptions.isEmpty
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _isOpening = value);
+                  },
+          ),
+          TextFormField(
+            controller: _modeOfPayment,
+            readOnly: true,
+            enabled: !_saving && !_submitting,
+            onTap: _saving || _submitting ? null : () async {
+              final selected = await _chooseJournalReference(
+                doctype: 'Mode of Payment',
+                label: 'طريقة الدفع',
+                current: _modeOfPayment.text,
+              );
+              if (selected != null && mounted) setState(() => _modeOfPayment.text = selected);
+            },
+            decoration: const InputDecoration(labelText: 'طريقة الدفع', suffixIcon: Icon(Icons.search)),
+          ),
+          TextField(
+            controller: _payToReceivedFrom,
+            enabled: !_saving && !_submitting,
+            decoration: const InputDecoration(labelText: 'الدفع إلى / الاستلام من'),
+          ),
+        ],
+      ),
       TextField(
         controller: _accountSearch,
         enabled: !_accountsLoading && !_saving && !_submitting,
@@ -503,6 +889,12 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               if (value == null) return;
               setState(() {
                 line.account.text = value;
+               line.partyType = '';
+               line.party.clear();
+                line.bankAccount.clear();
+                line.referenceType = '';
+                line.referenceName.clear();
+                line.referenceDueDate.clear();
                 final selected = _accountOptions.firstWhere(
                   (row) => row['name']?.toString() == value,
                   orElse: () => <String, dynamic>{},
@@ -542,7 +934,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 label: 'مركز التكلفة',
                 current: line.costCenter.text,
               );
-              if (selected != null && mounted) setState(() => line.costCenter.text = selected);
+              if (selected != null && mounted) setState(() {
+                 line.costCenter.text = selected;
+                 line.referenceName.clear();
+                 line.referenceDueDate.clear();
+               });
             },
             decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)', hintText: 'ابحث واختر من مراكز الشركة', suffixIcon: Icon(Icons.search)),
           ),
@@ -560,6 +956,207 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               if (selected != null && mounted) setState(() => line.project.text = selected);
             },
             decoration: const InputDecoration(labelText: 'المشروع (اختياري)', hintText: 'ابحث واختر من مشاريع الشركة', suffixIcon: Icon(Icons.search)),
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            initiallyExpanded: line.partyType.isNotEmpty || line.referenceType.isNotEmpty ||
+                line.bankAccount.text.isNotEmpty || line.referenceDueDate.text.isNotEmpty ||
+                line.userRemark.text.isNotEmpty || line.isAdvance == 'Yes',
+            title: const Text('تفاصيل الطرف والمرجع'),
+            subtitle: Text(
+              [
+                if (line.party.text.isNotEmpty) line.party.text,
+                if (line.referenceName.text.isNotEmpty) line.referenceName.text,
+              ].join(' • '),
+            ),
+            children: [
+              TextFormField(
+                key: ValueKey('journal-bank-account-$i-${line.bankAccount.text}'),
+                controller: line.bankAccount,
+                readOnly: true,
+                enabled: !_saving && !_submitting,
+                onTap: _saving || _submitting ? null : () async {
+                  final selected = await _chooseJournalReference(
+                    doctype: 'Bank Account',
+                    label: 'حساب البنك',
+                    current: line.bankAccount.text,
+                    account: line.account.text,
+                  );
+                  if (selected != null && mounted) setState(() => line.bankAccount.text = selected);
+                },
+                decoration: const InputDecoration(
+                  labelText: 'حساب البنك (اختياري)',
+                  hintText: 'اختر حساب بنك الشركة',
+                  suffixIcon: Icon(Icons.search),
+                ),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('journal-is-advance-$i-${line.isAdvance}-${_advanceOptions.join('|')}'),
+                initialValue: _advanceOptions.contains(line.isAdvance) ? line.isAdvance : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'هل هذا السطر سلفة؟',
+                  helperText: _advanceOptions.isEmpty
+                      ? 'خيارات السلفة غير متاحة من تعريف ERPNext.'
+                      : null,
+                ),
+                items: _advanceOptions.map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(value == 'No' ? 'لا' : value == 'Yes' ? 'نعم' : value),
+                )).toList(),
+                onChanged: _saving || _submitting || _advanceOptions.isEmpty
+                    ? null
+                    : (value) {
+                        if (value != null) setState(() => line.isAdvance = value);
+                      },
+              ),
+              TextFormField(
+                key: ValueKey('journal-reference-due-date-$i-${line.referenceDueDate.text}'),
+                controller: line.referenceDueDate,
+                readOnly: true,
+                enabled: !_saving && !_submitting && line.referenceType.isNotEmpty,
+                onTap: _saving || _submitting || line.referenceType.isEmpty
+                    ? null : () => _pickJournalLineDate(line),
+                decoration: const InputDecoration(
+                  labelText: 'تاريخ استحقاق المرجع (اختياري)',
+                  suffixIcon: Icon(Icons.calendar_today),
+                ),
+              ),
+              TextFormField(
+                controller: line.userRemark,
+                enabled: !_saving && !_submitting,
+                minLines: 1,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'ملاحظة السطر (اختياري)'),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('journal-party-type-$i-${line.partyType}'),
+                initialValue: line.partyType,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'نوع الطرف (اختياري)'),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('بدون طرف')),
+                  ...{
+                    ..._partyTypesFor(line),
+                    if (line.partyType.isNotEmpty) line.partyType,
+                  }.map((value) => DropdownMenuItem(
+                    value: value,
+                    child: Text(switch (value) {
+                      'Customer' => 'عميل',
+                      'Supplier' => 'مورد',
+                      'Employee' => 'موظف',
+                      'Shareholder' => 'مساهم',
+                      _ => value,
+                    }),
+                  )),
+                ],
+                onChanged: _saving || _submitting ? null : (value) {
+                  if (value == null) return;
+                  setState(() {
+                    line.partyType = value;
+                    line.party.clear();
+                    line.referenceType = '';
+                    line.referenceName.clear();
+                    line.referenceDueDate.clear();
+                  });
+                },
+              ),
+              if (line.partyType.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextFormField(
+                    key: ValueKey('journal-party-$i-${line.partyType}-${line.party.text}'),
+                    controller: line.party,
+                    readOnly: true,
+                    enabled: !_saving && !_submitting,
+                    onTap: _saving || _submitting ? null : () async {
+                      final selected = await _chooseJournalReference(
+                        doctype: line.partyType,
+                        label: line.partyType == 'Customer' ? 'العميل'
+                            : line.partyType == 'Supplier' ? 'المورد'
+                            : line.partyType == 'Employee' ? 'الموظف' : 'المساهم',
+                        current: line.party.text,
+                      );
+                      if (selected != null && mounted) setState(() {
+                         line.party.text = selected;
+                         line.referenceName.clear();
+                         line.referenceDueDate.clear();
+                       });
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'الطرف',
+                      hintText: 'ابحث واختر الطرف من ERPNext',
+                      suffixIcon: Icon(Icons.search),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: ValueKey('journal-reference-type-$i-${line.referenceType}'),
+                initialValue: line.referenceType.isEmpty ? '' : line.referenceType,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'نوع المرجع (اختياري)',
+                  helperText: _referenceTypesLoading
+                      ? 'جارٍ تحميل الخيارات من ERPNext...'
+                      : _referenceTypes.isEmpty
+                          ? 'خيارات نوع المرجع غير متاحة من تعريف ERPNext.'
+                          : null,
+                ),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('بدون مرجع')),
+                  ...{
+                    ..._referenceTypes,
+                    if (line.referenceType.isNotEmpty) line.referenceType,
+                  }.map((value) => DropdownMenuItem(value: value, child: Text(value))),
+                ],
+                onChanged: _saving || _submitting || _referenceTypesLoading ? null : (value) {
+                  if (value == null) return;
+                  setState(() {
+                    line.referenceType = value;
+                    line.referenceName.clear();
+                    line.referenceDueDate.clear();
+                  });
+                },
+              ),
+              if (line.referenceType.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TextFormField(
+                    key: ValueKey('journal-reference-name-$i-${line.referenceType}-${line.referenceName.text}'),
+                    controller: line.referenceName,
+                    readOnly: true,
+                    enabled: !_saving && !_submitting,
+                    onTap: _saving || _submitting ? null : () async {
+                      if ((line.referenceType.startsWith('Sales') ||
+                           line.referenceType.startsWith('Purchase')) &&
+                          (line.partyType.isEmpty || line.party.text.trim().isEmpty)) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('حدد نوع الطرف والطرف أولاً لاختيار مستند البيع أو الشراء.')),
+                        );
+                        return;
+                      }
+                      final selected = await _chooseJournalReference(
+                        doctype: line.referenceType,
+                        label: 'المستند المرجعي',
+                        current: line.referenceName.text,
+                        account: line.account.text,
+                        party: line.party.text.trim().isEmpty ? null : line.party.text.trim(),
+                        additionalFilters: _journalReferenceFilters(line),
+                      );
+                      if (selected != null && mounted) setState(() => line.referenceName.text = selected);
+                    },
+                    decoration: const InputDecoration(
+                      labelText: 'رقم المرجع',
+                      hintText: 'ابحث واختر المستند المرجعي',
+                      suffixIcon: Icon(Icons.search),
+                    ),
+                  ),
+                ),
+  
+            ],
           ),
         ])));
       }),
@@ -600,7 +1197,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             value: value, child: Text(value, overflow: TextOverflow.ellipsis),
           )),
         ],
-        onChanged: _loading || _loadingMore || _saving || _submitting ? null : (value) {
+        onChanged: _loading || _loadingMore || _saving || _submitting || _voucherTypesLoading ? null : (value) {
           setState(() { _voucherType = value; _drafts = []; _offset = 0; _hasMore = false; });
           _load();
         },
@@ -655,9 +1252,25 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       ..._drafts.map((row) => Card(child: ListTile(
         title: Text('${row['name']?.toString() ?? ''} • ${row['docstatus'] == 1 ? 'مرحّل' : row['docstatus'] == 2 ? 'ملغى' : 'مسودة'}'),
         subtitle: Text('${row['posting_date'] ?? ''} • مدين ${row['total_debit'] ?? '—'} • دائن ${row['total_credit'] ?? '—'}'),
-        onTap: _loading || _loadingMore || _saving || _submitting || row['docstatus'] != 0 ? null : () => _edit(row),
+        onTap: _loading || _loadingMore || _saving || _submitting
+            ? null
+            : row['docstatus'] == 0
+                ? () => _edit(row)
+                : () => _openJournalEntryDetails(row),
         trailing: row['docstatus'] == 0
-          ? IconButton(tooltip: 'ترحيل', onPressed: _submitting ? null : () => _submit(row), icon: const Icon(Icons.publish))
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'التفاصيل والحقول المتقدمة',
+                onPressed: _loading || _loadingMore || _saving || _submitting
+                    ? null : () => _openJournalEntryDetails(row),
+                icon: const Icon(Icons.open_in_new),
+              ),
+              IconButton(
+                tooltip: 'ترحيل',
+                onPressed: _submitting ? null : () => _submit(row),
+                icon: const Icon(Icons.publish),
+              ),
+            ])
           : row['docstatus'] == 1
               ? Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'إنشاء قيد عكسي', onPressed: _submitting ? null : () => _reverse(row), icon: const Icon(Icons.swap_horiz)),
@@ -686,13 +1299,30 @@ class _JournalLine {
     String exchangeRate = '1',
     String costCenter = '',
     String project = '',
+    String bankAccount = '',
+    String referenceDueDate = '',
+    this.isAdvance = 'No',
+    String userRemark = '',
+    this.partyType = '',
+    String party = '',
+    this.referenceType = '',
+    String referenceName = '',
   })  : account = TextEditingController(text: account),
         debit = TextEditingController(text: debit),
         credit = TextEditingController(text: credit),
         exchangeRate = TextEditingController(text: exchangeRate),
         costCenter = TextEditingController(text: costCenter),
-        project = TextEditingController(text: project);
-  final TextEditingController account, debit, credit, exchangeRate, costCenter, project;
+        project = TextEditingController(text: project),
+        bankAccount = TextEditingController(text: bankAccount),
+        referenceDueDate = TextEditingController(text: referenceDueDate),
+        userRemark = TextEditingController(text: userRemark),
+        party = TextEditingController(text: party),
+        referenceName = TextEditingController(text: referenceName);
+  final TextEditingController account, debit, credit, exchangeRate, costCenter, project,
+      bankAccount, referenceDueDate, userRemark, party, referenceName;
+  String isAdvance;
+  String partyType;
+  String referenceType;
   void dispose() {
     account.dispose();
     debit.dispose();
@@ -700,5 +1330,10 @@ class _JournalLine {
     exchangeRate.dispose();
     costCenter.dispose();
     project.dispose();
+    bankAccount.dispose();
+    referenceDueDate.dispose();
+    userRemark.dispose();
+    party.dispose();
+    referenceName.dispose();
   }
 }

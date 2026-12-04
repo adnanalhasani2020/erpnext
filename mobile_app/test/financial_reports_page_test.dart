@@ -218,6 +218,8 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
       expect(find.text('الشركة'), findsOneWidget);
+      await tester.tap(find.text('تضمين معاملات نقاط البيع'));
+      await tester.pump();
       await tester.tap(find.text('تشغيل التقرير'));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
@@ -235,6 +237,150 @@ void main() {
       await tester.tap(find.text('المبلغ'));
       await tester.pump();
       expect(find.text('INV-002'), findsOneWidget);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
+
+  testWidgets('bank reconciliation report selects active company Bank and Cash accounts', (tester) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var reportAccount = '';
+    var reportName = '';
+    var includePosTransactions = 0;
+    var companyScoped = false;
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.method == 'GET' && request.uri.path.endsWith('/Account')) {
+        final filters = jsonDecode(request.uri.queryParameters['filters']!) as List;
+        companyScoped = filters.any((filter) =>
+          filter is List && filter.length == 3 &&
+          filter[0] == 'company' && filter[1] == '=' && filter[2] == 'Company A'
+        );
+        request.response.write(jsonEncode({'data': [
+          {'name': 'Bank - AC', 'account_name': 'Main Bank', 'account_type': 'Bank',
+            'company': 'Company A', 'account_currency': 'YER', 'is_group': 0, 'disabled': 0},
+          {'name': 'Cash - AC', 'account_name': 'Cash Box', 'account_type': 'Cash',
+            'company': 'Company A', 'account_currency': 'YER', 'is_group': 0, 'disabled': 0},
+          {'name': 'Expense - AC', 'account_name': 'Office Expense', 'account_type': 'Expense',
+            'company': 'Company A', 'account_currency': 'YER', 'is_group': 0, 'disabled': 0},
+          {'name': 'Bank Group - AC', 'account_name': 'Bank Group', 'account_type': 'Bank',
+            'company': 'Company A', 'account_currency': 'YER', 'is_group': 1, 'disabled': 0},
+          {'name': 'Disabled Bank - AC', 'account_name': 'Old Bank', 'account_type': 'Bank',
+            'company': 'Company A', 'account_currency': 'YER', 'is_group': 0, 'disabled': 1},
+        ]}));
+      } else if (request.method == 'POST' &&
+          request.uri.path.endsWith('/frappe.desk.query_report.run')) {
+        final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+        final filters = body['filters'] as Map;
+        reportAccount = filters['account']?.toString() ?? '';
+        reportName = body['report_name']?.toString() ?? '';
+        includePosTransactions = filters['include_pos_transactions'] as int? ?? 0;
+        request.response.write(jsonEncode({'message': {
+          'columns': [{'fieldname': 'account', 'label': 'الحساب'}],
+          'result': [{'account': reportAccount}],
+        }}));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write(jsonEncode({'message': 'Unexpected request'}));
+      }
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        home: Material(
+          child: FinancialReportsPage(
+            api: api,
+            companies: const [ErpCompany(name: 'Company A', defaultCurrency: 'YER')],
+            initialReportName: 'Bank Reconciliation Statement',
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.tap(find.text('كشف التسوية البنكية'));
+      await tester.pumpAndSettle();
+      expect(find.text('حسابات العملاء المدينة'), findsOneWidget);
+      expect(find.text('حسابات الموردين الدائنة'), findsOneWidget);
+      expect(find.text('انحرافات الموازنة'), findsOneWidget);
+      await tester.tap(find.text('كشف التسوية البنكية').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('جميع الشركات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Company A').last);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('bank-reconciliation-account-picker')));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump();
+      expect(find.text('Main Bank'), findsOneWidget);
+      expect(find.text('Office Expense'), findsNothing);
+      expect(find.text('Cash Box'), findsOneWidget);
+      expect(find.text('Bank Group'), findsNothing);
+      expect(find.text('Old Bank'), findsNothing);
+      await tester.tap(find.text('Main Bank'));
+      await tester.pump();
+      expect(find.text('Bank - AC'), findsOneWidget);
+      await tester.tap(find.text('تشغيل التقرير'));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.pump();
+      expect(reportAccount, 'Bank - AC');
+      expect(reportName, 'Bank Reconciliation Statement');
+      expect(includePosTransactions, 1);
+      expect(companyScoped, isTrue);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
+
+  testWidgets('Accounts Receivable opens its ERPNext metadata filters with company preselected', (tester) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var requestedReport = '';
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path.endsWith('/frappe.desk.query_report.get_script')) {
+        requestedReport = request.uri.queryParameters['report_name'] ?? '';
+        request.response.write(jsonEncode({'message': {
+          'filters': [
+            {'fieldname': 'company', 'label': 'الشركة', 'fieldtype': 'Link', 'options': 'Company'},
+            {'fieldname': 'party_type', 'label': 'نوع الطرف', 'fieldtype': 'Select', 'options': 'Customer\nSupplier'},
+            {'fieldname': 'report_date', 'label': 'تاريخ التقرير', 'fieldtype': 'Date'},
+          ],
+        }}));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write(jsonEncode({'message': 'Unexpected request: ${request.uri}'}));
+      }
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        home: Material(
+          child: FinancialReportsPage(
+            api: api,
+            companies: const [ErpCompany(name: 'Company A', defaultCurrency: 'YER')],
+            initialReportName: 'Accounts Receivable',
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('جميع الشركات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Company A').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('فتح التقرير وفلاتره'));
+      await tester.pumpAndSettle();
+
+      expect(requestedReport, 'Accounts Receivable');
+      expect(find.text('معايير التقرير'), findsOneWidget);
+      expect(find.text('الشركة'), findsWidgets);
+      expect(find.text('نوع الطرف'), findsOneWidget);
+      expect(find.text('Company A'), findsWidgets);
     } finally {
       api.dispose();
       await server.close(force: true);

@@ -1152,8 +1152,8 @@ class _PaymentReconciliationPageState extends State<PaymentReconciliationPage> {
                     initialValue: _invoiceLimit,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'حد الفواتير'),
-                    items: const [50, 100, 250, 500].map((value) =>
-                      DropdownMenuItem(value: value, child: Text('$value'))
+                    items: const [0, 50, 100, 250, 500].map((value) =>
+                      DropdownMenuItem(value: value, child: Text(value == 0 ? 'بدون حد' : '$value'))
                     ).toList(),
                     onChanged: _busy ? null : (value) {
                       if (value == null) return;
@@ -1167,8 +1167,8 @@ class _PaymentReconciliationPageState extends State<PaymentReconciliationPage> {
                     initialValue: _paymentLimit,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'حد المدفوعات'),
-                    items: const [50, 100, 250, 500].map((value) =>
-                      DropdownMenuItem(value: value, child: Text('$value'))
+                    items: const [0, 50, 100, 250, 500].map((value) =>
+                      DropdownMenuItem(value: value, child: Text(value == 0 ? 'بدون حد' : '$value'))
                     ).toList(),
                     onChanged: _busy ? null : (value) {
                       if (value == null) return;

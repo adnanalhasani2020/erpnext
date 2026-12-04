@@ -132,7 +132,7 @@ mixin AccountingApiMixin on _FrappeApiCore {
         baseUrl: _baseUrl,
         resource: 'Account',
         fields: const ['name', 'account_name', 'parent_account', 'account_type',
-          'root_type', 'account_currency', 'company', 'is_group', 'disabled', 'lft', 'rgt'],
+          'root_type', 'account_currency', 'account_number', 'company', 'is_group', 'disabled', 'lft', 'rgt'],
         filters: [
           ['company', '=', normalizedCompany],
           if (rootType != null && rootType.trim().isNotEmpty) ['root_type', '=', rootType.trim()],
@@ -159,6 +159,72 @@ mixin AccountingApiMixin on _FrappeApiCore {
           .where((row) => row['company'] == normalizedCompany)
           .map((row) => core.Map<String, dynamic>.from(row)).toList(growable: false);
     }
+
+  Future<List<core.Map<String, dynamic>>> fetchChartOfAccountsBalances({
+    required String company,
+  }) async {
+    final normalizedCompany = company.trim();
+    if (normalizedCompany.isEmpty) throw const FormatException('حدد الشركة لعرض أرصدة دليل الحسابات.');
+    final settingsUri = Uri.parse('$_baseUrl/api/method/frappe.client.get_single_value')
+        .replace(queryParameters: {
+          'doctype': 'Accounts Settings',
+          'field': 'show_balance_in_coa',
+        });
+    final settingsResponse = await _sendUri('GET', settingsUri);
+    final settingsData = _decode(settingsResponse.body);
+    if (settingsResponse.statusCode < 200 || settingsResponse.statusCode >= 300) {
+      throw Exception(_message(settingsData, 'تعذر قراءة إعداد عرض الأرصدة في دليل الحسابات.'));
+    }
+    final showBalances = settingsData['message'] == true ||
+        settingsData['message'] == 1 ||
+        settingsData['message']?.toString() == '1';
+    if (!showBalances) return const [];
+
+    final balancesUri = Uri.parse('$_baseUrl/api/method/erpnext.accounts.utils.get_account_balances_coa')
+        .replace(queryParameters: {
+          'company': normalizedCompany,
+          'include_default_fb_balances': '1',
+        });
+    final balancesResponse = await _sendUri('GET', balancesUri);
+    final balancesData = _decode(balancesResponse.body);
+    if (balancesResponse.statusCode < 200 || balancesResponse.statusCode >= 300) {
+      throw Exception(_message(balancesData, 'تعذر تحميل أرصدة الحسابات. تحقق من صلاحية قراءة GL Entry.'));
+    }
+    final balanceRows = balancesData['message'];
+    if (balanceRows is! List) throw const FormatException('استجابة أرصدة دليل الحسابات غير متوقعة.');
+    return balanceRows.whereType<core.Map<String, dynamic>>()
+        .where((row) => row['value']?.toString().isNotEmpty == true)
+        .map((row) => core.Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<String> updateAccountingAccountNameAndNumber({
+    required String name,
+    required String accountName,
+    String? accountNumber,
+  }) async {
+    final id = name.trim();
+    final label = accountName.trim();
+    final number = accountNumber?.trim() ?? '';
+    if (id.isEmpty || label.isEmpty) {
+      throw const FormatException('رمز الحساب واسمه مطلوبان لتحديث اسم الحساب أو رقمه.');
+    }
+    final response = await _sendJson(
+      'POST',
+      '/api/method/erpnext.accounts.doctype.account.account.update_account_number',
+      {
+        'name': id,
+        'account_name': label,
+        'account_number': number,
+      },
+    );
+    final data = _decode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(data, 'تعذر تحديث اسم الحساب أو رقمه عبر ERPNext.'));
+    }
+    final updatedName = data['message']?.toString().trim() ?? '';
+    return updatedName.isEmpty ? id : updatedName;
+  }
 
   Future<core.Map<String, dynamic>> saveAccountingAccount({
       String? name, required String company, required String accountName,
@@ -302,10 +368,104 @@ mixin AccountingApiMixin on _FrappeApiCore {
       return core.Map<String, dynamic>.from(doc);
     }
 
-  Future<core.Map<String, dynamic>> saveJournalEntryDraft({String? name, required String company, required String postingDate, required String remark, required List<core.Map<String, dynamic>> accounts}) async {
+  Future<List<core.Map<String, dynamic>>> fetchJournalEntryReferenceOptions({
+    required String account,
+    String? party,
+    String search = '',
+    int start = 0,
+  }) async {
+    final cleanAccount = account.trim();
+    final cleanParty = party?.trim() ?? '';
+    if (cleanAccount.isEmpty || start < 0) {
+      throw const FormatException('حدد الحساب المحاسبي قبل اختيار القيد المرجعي.');
+    }
+    final filters = <String, String>{
+      'account': cleanAccount,
+      if (cleanParty.isNotEmpty) 'party': cleanParty,
+    };
+    final uri = Uri.parse(_baseUrl)
+        .replace(path: '/api/method/frappe.desk.search.search_link', queryParameters: {
+      'doctype': 'Journal Entry',
+      'txt': search.trim(),
+      'query': 'erpnext.accounts.doctype.journal_entry.journal_entry.get_against_jv',
+      'filters': jsonEncode(filters),
+      'page_length': FrappeApi.pageSize.toString(),
+      'searchfield': 'name',
+      'start': start.toString(),
+    });
+    final response = await _sendUri('GET', uri);
+    final data = _decode(response.body);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_message(data, 'تعذر تحميل القيود المرجعية من ERPNext.'));
+    }
+    final message = data['message'];
+    if (message is! List) {
+      throw const FormatException('استجابة القيود المرجعية غير متوقعة.');
+    }
+    return message.map((raw) {
+      if (raw is core.Map) {
+        final value = raw['value'] ?? raw['name'];
+        if (value == null) return null;
+        return <String, dynamic>{
+          'name': value.toString(),
+          'description': raw['description']?.toString() ?? raw['label']?.toString() ?? '',
+        };
+      }
+      if (raw is List && raw.isNotEmpty) {
+        return <String, dynamic>{
+          'name': raw.first.toString(),
+          'description': raw.length > 1 ? raw[1]?.toString() ?? '' : '',
+        };
+      }
+      return null;
+    }).whereType<core.Map<String, dynamic>>().toList(growable: false);
+  }
+
+  Future<core.Map<String, dynamic>> saveJournalEntryDraft({
+    String? name,
+    required String company,
+    required String postingDate,
+    required String remark,
+    required List<core.Map<String, dynamic>> accounts,
+    String voucherType = 'Journal Entry',
+    String chequeNo = '',
+    String chequeDate = '',
+    String billNo = '',
+    String billDate = '',
+    String dueDate = '',
+    String isOpening = 'No',
+    String modeOfPayment = '',
+    String payToReceivedFrom = '',
+  }) async {
       final normalizedCompany = company.trim();
       final date = DateTime.tryParse(postingDate.trim());
       if (normalizedCompany.isEmpty || date == null || date.toIso8601String().substring(0, 10) != postingDate.trim()) throw const FormatException('الشركة وتاريخ القيد بصيغة YYYY-MM-DD حقول مطلوبة.');
+      String? checkedDate(String raw, String label) {
+        final value = raw.trim();
+        if (value.isEmpty) return null;
+        final parsed = DateTime.tryParse(value);
+        if (parsed == null || parsed.toIso8601String().substring(0, 10) != value) {
+          throw FormatException('$label يجب أن يكون تاريخاً صحيحاً بصيغة YYYY-MM-DD.');
+        }
+        return value;
+      }
+      final cleanVoucherType = voucherType.trim();
+      final cleanChequeNo = chequeNo.trim();
+      final cleanChequeDate = checkedDate(chequeDate, 'تاريخ الشيك') ?? '';
+      final cleanBillNo = billNo.trim();
+      final cleanBillDate = checkedDate(billDate, 'تاريخ الفاتورة');
+      final cleanDueDate = checkedDate(dueDate, 'تاريخ الاستحقاق');
+      final cleanOpening = isOpening.trim();
+      final cleanModeOfPayment = modeOfPayment.trim();
+      final cleanPayToReceivedFrom = payToReceivedFrom.trim();
+      if (cleanVoucherType.isEmpty) throw const FormatException('حدد نوع القيد.');
+      if (cleanOpening != 'No' && cleanOpening != 'Yes') {
+        throw const FormatException('قيمة القيد الافتتاحي غير صالحة.');
+      }
+      if (cleanVoucherType == 'Bank Entry' &&
+          (cleanChequeNo.isEmpty || cleanChequeDate.isEmpty)) {
+        throw const FormatException('قيد البنك يتطلب رقم الشيك وتاريخه.');
+      }
       if (accounts.length < 2) throw const FormatException('القيد يتطلب حسابين على الأقل.');
       final companyResponse = await _send('GET', '/api/resource/Company/' + Uri.encodeComponent(normalizedCompany));
       final companyData = _decode(companyResponse.body);
@@ -313,6 +473,18 @@ mixin AccountingApiMixin on _FrappeApiCore {
       if (companyResponse.statusCode < 200 || companyResponse.statusCode >= 300 || companyDoc is! core.Map<String, dynamic>) throw Exception(_message(companyData, 'تعذر التحقق من الشركة.'));
       final currency = companyDoc['default_currency']?.toString() ?? '';
       if (currency.isEmpty) throw const FormatException('عملة الشركة غير محددة في ERPNext.');
+      if (cleanModeOfPayment.isNotEmpty) {
+        final modeResponse = await _send(
+          'GET',
+          '/api/resource/Mode%20of%20Payment/' + Uri.encodeComponent(cleanModeOfPayment),
+        );
+        final modeData = _decode(modeResponse.body);
+        final modeDoc = modeData['data'];
+        if (modeResponse.statusCode < 200 || modeResponse.statusCode >= 300 ||
+            modeDoc is! core.Map<String, dynamic> || modeDoc['name'] != cleanModeOfPayment) {
+          throw FormatException('طريقة الدفع $cleanModeOfPayment غير موجودة أو لا تتوفر صلاحية قراءتها.');
+        }
+      }
       final clean = <core.Map<String, dynamic>>[];
       var debitTotal = 0.0, creditTotal = 0.0;
       var hasForeignCurrency = false;
@@ -363,16 +535,131 @@ mixin AccountingApiMixin on _FrappeApiCore {
             throw FormatException('المشروع $project غير صالح أو لا يتبع الشركة المحددة.');
           }
         }
+        final bankAccount = row['bank_account']?.toString().trim() ?? '';
+        if (bankAccount.isNotEmpty) {
+          final bankResponse = await _send(
+            'GET',
+            '/api/resource/Bank%20Account/' + Uri.encodeComponent(bankAccount),
+          );
+          final bankData = _decode(bankResponse.body);
+          final bankDoc = bankData['data'];
+          if (bankResponse.statusCode < 200 || bankResponse.statusCode >= 300 ||
+              bankDoc is! core.Map<String, dynamic> || bankDoc['name'] != bankAccount ||
+              bankDoc['company'] != normalizedCompany ||
+              bankDoc['account'] != account ||
+              bankDoc['is_company_account'] != 1 && bankDoc['is_company_account'] != true ||
+              bankDoc['disabled'] == 1 || bankDoc['disabled'] == true) {
+            throw FormatException('حساب البنك $bankAccount غير صالح أو لا يتبع الشركة المحددة.');
+          }
+        }
         final partyType = row['party_type']?.toString().trim() ?? '';
         final party = row['party']?.toString().trim() ?? '';
         if (partyType.isEmpty != party.isEmpty) {
           throw FormatException('يجب تحديد نوع الطرف والطرف معاً للحساب $account.');
+        }
+        if (partyType.isNotEmpty) {
+          final partyTypeResponse = await _send(
+            'GET',
+            '/api/resource/Party%20Type/' + Uri.encodeComponent(partyType),
+          );
+          final partyTypeData = _decode(partyTypeResponse.body);
+          final partyTypeDoc = partyTypeData['data'];
+          final accountType = accountDoc['account_type']?.toString() ?? '';
+          final partyAccountType = partyTypeDoc is core.Map<String, dynamic>
+              ? partyTypeDoc['account_type']?.toString() ?? ''
+              : '';
+          final employeeException = partyType == 'Employee' &&
+              const {'Receivable', 'Payable'}.contains(accountType);
+          if (partyTypeResponse.statusCode < 200 || partyTypeResponse.statusCode >= 300 ||
+              partyTypeDoc is! core.Map<String, dynamic> ||
+              partyTypeDoc['name'] != partyType ||
+              (partyAccountType != accountType && !employeeException)) {
+            throw FormatException('نوع الطرف $partyType غير مسموح للحساب $account.');
+          }
+          final partyResponse = await _send(
+            'GET',
+            '/api/resource/' + Uri.encodeComponent(partyType) + '/' + Uri.encodeComponent(party),
+          );
+          final partyData = _decode(partyResponse.body);
+          final partyDoc = partyData['data'];
+          if (partyResponse.statusCode < 200 || partyResponse.statusCode >= 300 ||
+              partyDoc is! core.Map<String, dynamic> || partyDoc['name'] != party ||
+              (partyDoc['company'] != null && partyDoc['company'] != normalizedCompany)) {
+            throw FormatException('الطرف $party غير صالح أو لا يتبع الشركة المحددة.');
+          }
         }
         final referenceType = row['reference_type']?.toString().trim() ?? '';
         final referenceName = row['reference_name']?.toString().trim() ?? '';
         if (referenceType.isEmpty != referenceName.isEmpty) {
           throw FormatException('يجب تحديد نوع المرجع ورقمه معاً للحساب $account.');
         }
+        if (referenceType.isNotEmpty) {
+          final referenceResponse = await _send(
+            'GET',
+            '/api/resource/' + Uri.encodeComponent(referenceType) + '/' + Uri.encodeComponent(referenceName),
+          );
+          final referenceData = _decode(referenceResponse.body);
+          final referenceDoc = referenceData['data'];
+          if (referenceResponse.statusCode < 200 || referenceResponse.statusCode >= 300 ||
+              referenceDoc is! core.Map<String, dynamic> || referenceDoc['name'] != referenceName ||
+              (referenceDoc['company'] != null && referenceDoc['company'] != normalizedCompany)) {
+            throw FormatException('المستند المرجعي $referenceName غير صالح أو لا يتبع الشركة المحددة.');
+          }
+          final expectedPartyType = referenceType.startsWith('Sales')
+              ? 'Customer'
+              : referenceType.startsWith('Purchase')
+                  ? 'Supplier'
+                  : '';
+          final expectedPartyField = expectedPartyType == 'Customer'
+              ? 'customer'
+              : expectedPartyType == 'Supplier'
+                  ? 'supplier'
+                  : '';
+          if (expectedPartyType.isNotEmpty &&
+              (partyType != expectedPartyType || party.isEmpty ||
+               referenceDoc[expectedPartyField] != party)) {
+            throw FormatException('الطرف المحدد لا يطابق الطرف المرتبط بالمستند المرجعي $referenceName.');
+          }
+          final isSubmittedReference = referenceDoc['docstatus'] == 1 ||
+              referenceDoc['docstatus']?.toString() == '1';
+          if (expectedPartyType.isNotEmpty && !isSubmittedReference) {
+            throw FormatException('المستند المرجعي $referenceName غير معتمد في ERPNext.');
+          }
+          if (referenceType == 'Sales Invoice' || referenceType == 'Purchase Invoice') {
+            final ledgerField = referenceType == 'Sales Invoice' ? 'debit_to' : 'credit_to';
+            final outstanding = double.tryParse(referenceDoc['outstanding_amount']?.toString() ?? '') ?? 0;
+            if (referenceDoc[ledgerField] != account || outstanding <= 0) {
+              throw FormatException('الفاتورة المرجعية $referenceName لا تخص الحساب المحدد أو لا يوجد لها رصيد مستحق.');
+            }
+            if (costCenter.isNotEmpty &&
+                (referenceDoc['cost_center']?.toString().trim() ?? '') != costCenter) {
+              throw FormatException('مركز التكلفة في الفاتورة المرجعية $referenceName لا يطابق السطر.');
+            }
+            if (project.isNotEmpty &&
+                (referenceDoc['project']?.toString().trim() ?? '') != project) {
+              throw FormatException('المشروع في الفاتورة المرجعية $referenceName لا يطابق السطر.');
+            }
+          }
+          if (referenceType == 'Sales Order' || referenceType == 'Purchase Order') {
+            final billed = double.tryParse(referenceDoc['per_billed']?.toString() ?? '') ?? 0;
+            if (billed >= 100) {
+              throw FormatException('أمر البيع أو الشراء $referenceName مكتمل الفوترة ولا يقبل مرجعاً جديداً.');
+            }
+          }
+        }
+        final referenceDueDate = row['reference_due_date']?.toString().trim() ?? '';
+        if (referenceDueDate.isNotEmpty) {
+          final parsedDueDate = DateTime.tryParse(referenceDueDate);
+          if (referenceType.isEmpty || parsedDueDate == null ||
+              parsedDueDate.toIso8601String().substring(0, 10) != referenceDueDate) {
+            throw FormatException('تاريخ استحقاق المرجع يجب أن يكون تاريخاً صحيحاً مع تحديد نوع المرجع للحساب $account.');
+          }
+        }
+        final isAdvance = row['is_advance']?.toString().trim() ?? '';
+        if (isAdvance.isNotEmpty && !const {'No', 'Yes'}.contains(isAdvance)) {
+          throw FormatException('قيمة السلفة غير صالحة للحساب $account.');
+        }
+        final userRemark = row['user_remark']?.toString() ?? '';
         final againstType = row['against_voucher_type']?.toString().trim() ?? '';
         final againstVoucher = row['against_voucher']?.toString().trim() ?? '';
         if (againstType.isEmpty != againstVoucher.isEmpty) {
@@ -396,18 +683,38 @@ mixin AccountingApiMixin on _FrappeApiCore {
           'credit': baseCredit,
           if (costCenter.isNotEmpty) 'cost_center': costCenter,
           if (project.isNotEmpty) 'project': project,
+          if (bankAccount.isNotEmpty) 'bank_account': bankAccount,
+          if (referenceDueDate.isNotEmpty) 'reference_due_date': referenceDueDate,
+          if (isAdvance.isNotEmpty) 'is_advance': isAdvance,
+          if (userRemark.trim().isNotEmpty) 'user_remark': userRemark.trim(),
           if (partyType.isNotEmpty) 'party_type': partyType,
           if (party.isNotEmpty) 'party': party,
           if (referenceType.isNotEmpty) 'reference_type': referenceType,
           if (referenceName.isNotEmpty) 'reference_name': referenceName,
           if (againstType.isNotEmpty) 'against_voucher_type': againstType,
           if (againstVoucher.isNotEmpty) 'against_voucher': againstVoucher,
-          if (row['is_advance'] != null) 'is_advance': row['is_advance'],
+          
         });
       }
       if (debitTotal <= 0 || (debitTotal - creditTotal).abs() > 0.005) throw FormatException('القيد غير متوازن. المدين ' + debitTotal.toStringAsFixed(2) + ' والدائن ' + creditTotal.toStringAsFixed(2) + '.');
       final id = name?.trim() ?? '';
-      final payload = <String, dynamic>{'doctype': 'Journal Entry', 'voucher_type': 'Journal Entry', 'company': normalizedCompany, 'posting_date': postingDate.trim(), 'user_remark': remark.trim(), 'multi_currency': hasForeignCurrency ? 1 : 0, 'accounts': clean};
+      final payload = <String, dynamic>{
+        'doctype': 'Journal Entry',
+        'voucher_type': cleanVoucherType,
+        'company': normalizedCompany,
+        'posting_date': postingDate.trim(),
+        'user_remark': remark.trim(),
+        'is_opening': cleanOpening,
+        'multi_currency': hasForeignCurrency ? 1 : 0,
+        if (cleanChequeNo.isNotEmpty) 'cheque_no': cleanChequeNo,
+        if (cleanChequeDate.isNotEmpty) 'cheque_date': cleanChequeDate,
+        if (cleanBillNo.isNotEmpty) 'bill_no': cleanBillNo,
+        if (cleanBillDate != null) 'bill_date': cleanBillDate,
+        if (cleanDueDate != null) 'due_date': cleanDueDate,
+        if (cleanModeOfPayment.isNotEmpty) 'mode_of_payment': cleanModeOfPayment,
+        if (cleanPayToReceivedFrom.isNotEmpty) 'pay_to_recd_from': cleanPayToReceivedFrom,
+        'accounts': clean,
+      };
       if (id.isEmpty) {
         final response = await _sendJson('POST', '/api/resource/Journal%20Entry', payload);
         final data = _decode(response.body);
@@ -520,19 +827,31 @@ mixin AccountingApiMixin on _FrappeApiCore {
           'exchange_rate': raw['exchange_rate'] ?? 1,
           'cost_center': raw['cost_center'] ?? '',
           'project': raw['project'] ?? '',
+          'bank_account': raw['bank_account'] ?? '',
+          'reference_due_date': raw['reference_due_date'] ?? '',
+          'user_remark': raw['user_remark'] ?? '',
           'party_type': raw['party_type'] ?? '',
           'party': raw['party'] ?? '',
           'reference_type': raw['reference_type'] ?? '',
           'reference_name': raw['reference_name'] ?? '',
           'against_voucher_type': raw['against_voucher_type'] ?? '',
           'against_voucher': raw['against_voucher'] ?? '',
-          'is_advance': raw['is_advance'],
+          'is_advance': raw['is_advance'] ?? 'No',
         });
       }
       return saveJournalEntryDraft(
         company: normalizedCompany,
         postingDate: postingDate.trim(),
         remark: reversalRemark,
+        voucherType: original['voucher_type']?.toString() ?? 'Journal Entry',
+        chequeNo: original['cheque_no']?.toString() ?? '',
+        chequeDate: original['cheque_date']?.toString() ?? '',
+        billNo: original['bill_no']?.toString() ?? '',
+        billDate: original['bill_date']?.toString() ?? '',
+        dueDate: original['due_date']?.toString() ?? '',
+        isOpening: original['is_opening']?.toString() ?? 'No',
+        modeOfPayment: original['mode_of_payment']?.toString() ?? '',
+        payToReceivedFrom: original['pay_to_recd_from']?.toString() ?? '',
         accounts: reversedLines,
       );
     }

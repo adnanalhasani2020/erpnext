@@ -2,6 +2,8 @@ import 'dart:core';
 import 'dart:core' as core;
 import 'package:flutter/material.dart';
 import 'api/frappe_api.dart';
+import 'doctype_workspace_editor_page.dart';
+import 'doctype_workspace_model.dart';
 import 'models/erp_models.dart';
 
 class MasterDataPage extends StatefulWidget {
@@ -72,6 +74,27 @@ class _MasterDataPageState extends State<MasterDataPage> {
     if (saved == true && mounted) load();
   }
 
+  Future<void> openFullDocument(String name) async {
+    final selectedType = type;
+    final label = types[selectedType] ?? selectedType;
+    final icon = switch (selectedType) {
+      'Item' => Icons.inventory_2_outlined,
+      'Customer' => Icons.people_alt_outlined,
+      'Supplier' => Icons.local_shipping_outlined,
+      'Warehouse' => Icons.warehouse_outlined,
+      'UOM' => Icons.straighten_outlined,
+      _ => Icons.account_tree_outlined,
+    };
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ErpDocTypeWorkspacePage(
+        api: widget.api,
+        definition: ErpDocTypeDefinition('الأدلة', label, selectedType, icon),
+        initialDocumentName: name,
+      ),
+    ));
+    if (mounted) load();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('الأدلة والبيانات الأساسية'), actions: [
@@ -139,7 +162,21 @@ class _MasterDataPageState extends State<MasterDataPage> {
               ),
             ),
             title: Text(titleOf(rows[i]), maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(subtitleOf(rows[i])),
-            trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString())),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'فتح النموذج الكامل وحقول ERPNext',
+                icon: const Icon(Icons.open_in_new),
+                onPressed: loading || moreLoading ? null : () {
+                  final name = rows[i]['name']?.toString() ?? '';
+                  if (name.isNotEmpty) openFullDocument(name);
+                },
+              ),
+              IconButton(
+                tooltip: 'تعديل سريع',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString()),
+              ),
+            ]),
             onTap: loading || moreLoading ? null : () => edit(rows[i]['name']?.toString()),
           )),
         ),
@@ -169,6 +206,8 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
   String supplierType = 'Company';
   String customerType = 'Company';
   String? company, error;
+  final Map<String, List<String>> selectOptions = {};
+  bool selectOptionsLoading = false;
   final List<_ItemUomLine> itemUoms = [];
   bool get editing => widget.name != null;
 
@@ -193,6 +232,10 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
     if (widget.type == 'Sales Person') fields['commission_rate']!.text = '0';
     if (widget.companies.isNotEmpty) company = widget.companies.first.name;
     if (editing) load();
+    if (widget.type == 'Item') {
+      selectOptionsLoading = true;
+      _loadSelectOptions();
+    }
     // Reference options are queried on demand, with server-side search and pagination.
   }
 
@@ -201,6 +244,75 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
     for (final c in fields.values) { c.dispose(); }
     for (final row in itemUoms) { row.dispose(); }
     super.dispose();
+  }
+
+  Future<void> _loadSelectOptions() async {
+    if (widget.type != 'Item') return;
+    try {
+      final meta = await widget.api.fetchDocTypeMeta(widget.type);
+      final definitions = (meta['fields'] as List? ?? const [])
+          .whereType<core.Map>()
+          .toList(growable: false);
+      final loaded = <String, List<String>>{};
+      for (final field in definitions) {
+        if (field['fieldtype']?.toString() != 'Select') continue;
+        final key = field['fieldname']?.toString() ?? '';
+        if (!{'valuation_method', 'default_material_request_type'}.contains(key)) continue;
+        loaded[key] = (field['options']?.toString() ?? '')
+            .split('\n')
+            .map((value) => value.trim())
+            .where((value) => value.isNotEmpty)
+            .toSet()
+            .toList(growable: false);
+      }
+      if (mounted) setState(() {
+        selectOptions
+          ..clear()
+          ..addAll(loaded);
+      });
+    } catch (e) {
+      if (mounted) setState(() => error =
+          'تعذر تحميل خيارات حقول الصنف من ERPNext: ${e.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => selectOptionsLoading = false);
+    }
+  }
+
+  Widget _selectField(String key, String label) {
+    final options = selectOptions[key] ?? const <String>[];
+    final current = fields[key]?.text.trim() ?? '';
+    final values = <String>{
+      ...options,
+      if (current.isNotEmpty) current,
+    }.toList(growable: false);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('master-select-$key-$current-${values.join('|')}'),
+        initialValue: current,
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: selectOptionsLoading
+              ? 'جارٍ تحميل الخيارات من ERPNext...'
+              : options.isEmpty
+                  ? 'لا توجد خيارات متاحة من بيانات ERPNext'
+                  : null,
+        ),
+        items: [
+          if (current.isEmpty)
+            const DropdownMenuItem(value: '', child: Text('بدون تحديد')),
+          ...values.map((value) => DropdownMenuItem(
+            value: value,
+            child: Text(value),
+          )),
+        ],
+        onChanged: saving || selectOptionsLoading || options.isEmpty
+            ? null
+            : (value) {
+                if (value != null) setState(() => fields[key]?.text = value);
+              },
+      ),
+    );
   }
 
   Future<void> _chooseUom(_ItemUomLine row) async {
@@ -429,6 +541,35 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
           Text((editing ? 'تعديل ' : 'إضافة ') + label, style: Theme.of(context).textTheme.titleLarge),
           if (editing) Text(widget.name!),
           if (error != null) Card(child: Padding(padding: const EdgeInsets.all(10), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))),
+          OutlinedButton.icon(
+              onPressed: saving ? null : () async {
+                final changed = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => ErpDocTypeWorkspacePage(
+                      api: widget.api,
+                      definition: ErpDocTypeDefinition(
+                        'الأدلة',
+                        label,
+                        widget.type,
+                        Icons.tune_outlined,
+                      ),
+                      initialDocumentName: widget.name,
+                      initialCreate: !editing,
+                      closeOnSave: true,
+                    ),
+                  ),
+                );
+                if (changed == true && mounted) {
+                  if (editing) {
+                    await load();
+                  } else {
+                    Navigator.of(context).pop(true);
+                  }
+                }
+              },
+              icon: const Icon(Icons.tune_outlined),
+              label: const Text('فتح النموذج الكامل وحقول ERPNext الإضافية'),
+            ),
           if (widget.type == 'Item') ...[
             field('item_code', 'رمز الصنف', required: true), field('item_name', 'اسم الصنف', required: true),
             referenceField('item_group', 'مجموعة الأصناف', 'Item Group', required: true, groupsOnly: true), referenceField('stock_uom', 'وحدة القياس', 'UOM', required: true),
@@ -443,8 +584,8 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
             field('standard_rate', 'السعر القياسي', keyboard: const TextInputType.numberWithOptions(decimal: true)),
             field('lead_time_days', 'مدة التوريد بالأيام', keyboard: TextInputType.number),
             field('safety_stock', 'مخزون الأمان', keyboard: const TextInputType.numberWithOptions(decimal: true)),
-            field('valuation_method', 'طريقة التقييم'),
-            field('default_material_request_type', 'نوع طلب المواد الافتراضي'),
+            _selectField('valuation_method', 'طريقة التقييم'),
+            _selectField('default_material_request_type', 'نوع طلب المواد الافتراضي'),
             field('default_manufacturer_part_no', 'رقم قطعة المصنّع'),
             field('serial_no_series', 'نمط ترقيم الأرقام التسلسلية'),
             field('batch_number_series', 'نمط ترقيم الدفعات'),

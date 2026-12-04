@@ -8,11 +8,19 @@ import 'doctype_workspace_model.dart';
 import 'workspace_native_destination_page.dart';
 
 class ErpDocTypeWorkspacePage extends StatefulWidget {
-  const ErpDocTypeWorkspacePage({super.key, required this.api, required this.definition, this.initialDocumentName, this.initialCreate = false});
+  const ErpDocTypeWorkspacePage({
+    super.key,
+    required this.api,
+    required this.definition,
+    this.initialDocumentName,
+    this.initialCreate = false,
+    this.closeOnSave = false,
+  });
   final FrappeApi api;
   final ErpDocTypeDefinition definition;
   final String? initialDocumentName;
   final bool initialCreate;
+  final bool closeOnSave;
   @override
   State<ErpDocTypeWorkspacePage> createState() => _ErpDocTypeWorkspacePageState();
 }
@@ -200,7 +208,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
     return const ['=', '!='];
   }
 
-  Future<String?> _pickLinkValue(String target) async {
+  Future<String?> _pickLinkValue(String target, {List<List<dynamic>> filters = const []}) async {
     final query = TextEditingController();
     List<Map<String, dynamic>> rows = [];
     List<String> displayFields = const [];
@@ -217,7 +225,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
           .map((f) => f['fieldname'].toString()).where((f) => f != 'name').take(4).toList();
         rows = await widget.api.fetchDocTypeRows(
           doctype: target, fields: displayFields, search: query.text.trim(),
-          searchFields: displayFields,
+          searchFields: displayFields, filters: filters,
         );
       } catch (e) {
         error = e.toString().replaceFirst('Exception: ', '');
@@ -815,20 +823,33 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                     onChanged: saving || readOnlyNow ? null : (value) => refresh(() => checks[key] = value ?? false),
                   );
                 }
-                if (type == 'Select' && options.isNotEmpty) {
-                  final current = selections[key];
-                  final items = <String>{...options, if (current != null && current.isNotEmpty) current}.toList();
+                if (type == 'Select') {
+                  final current = selections[key] ?? '';
+                  final items = <String>{
+                    ...options,
+                    if (current.isNotEmpty) current,
+                  }.toList(growable: false);
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: DropdownButtonFormField<String>(
-                      initialValue: current != null && current.isNotEmpty ? current : null,
+                      initialValue: current.isNotEmpty ? current : null,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: label),
-                      items: items.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-                      onChanged: saving || readOnlyNow ? null : (value) {
-                      clearDependentDynamicLinks(key);
-                      refresh(() => selections[key] = value);
-                    },
+                      decoration: InputDecoration(
+                        labelText: label,
+                        helperText: options.isEmpty
+                            ? 'خيارات هذا الحقل غير متاحة في تعريف ERPNext؛ لا يمكن إدخال قيمة حرة.'
+                            : requiredNow ? 'حقل إلزامي' : null,
+                      ),
+                      items: items.map((value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(value, overflow: TextOverflow.ellipsis),
+                      )).toList(),
+                      onChanged: saving || readOnlyNow || options.isEmpty
+                          ? null
+                          : (value) {
+                              clearDependentDynamicLinks(key);
+                              refresh(() => selections[key] = value);
+                            },
                     ),
                   );
                 }
@@ -837,13 +858,16 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                 final isDateTime = type == 'Datetime';
                 final isTime = type == 'Time';
                 final isAttachment = type == 'Attach' || type == 'Attach Image';
-                final isLink = type == 'Link' && (f['options']?.toString().trim().isNotEmpty ?? false);
+                final isLink = type == 'Link';
+                final linkTarget = f['options']?.toString().trim() ?? '';
+                final hasMissingLinkTarget = isLink && linkTarget.isEmpty;
                 final dynamicLinkField = f['options']?.toString() ?? '';
                 final dynamicLinkTarget = selections[dynamicLinkField] ??
                     controllers[dynamicLinkField]?.text ??
                     source?[dynamicLinkField]?.toString() ?? '';
                 final isDynamicLink = type == 'Dynamic Link';
-                final canPickLink = isLink || (isDynamicLink && dynamicLinkTarget.trim().isNotEmpty);
+                final canPickLink = (isLink && linkTarget.isNotEmpty) ||
+                    (isDynamicLink && dynamicLinkTarget.trim().isNotEmpty);
                 final isMultiline = const {'Text', 'Long Text', 'Small Text', 'Text Editor', 'Code'}.contains(type);
                 final keyboard = const {'Int','Float','Currency','Percent'}.contains(type)
                     ? const TextInputType.numberWithOptions(decimal: true)
@@ -860,7 +884,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                       refresh(() {});
                     },
                     keyboardType: keyboard,
-                    enabled: !readOnlyNow && !(isDynamicLink && dynamicLinkTarget.trim().isEmpty),
+                    enabled: !readOnlyNow && !hasMissingLinkTarget && !(isDynamicLink && dynamicLinkTarget.trim().isEmpty),
                     readOnly: isDate || isDateTime || isTime || isAttachment || isLink || isDynamicLink || readOnlyNow,
                     obscureText: type == 'Password',
                     autocorrect: type != 'Password',
@@ -910,7 +934,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                     decoration: InputDecoration(
                       labelText: label,
                       helperText: pendingAttachments[key]?.name ??
-                          (canPickLink ? 'اختر سجلاً موجوداً في ERPNext' : isDynamicLink ? 'حدد نوع المرجع أولاً' : requiredNow ? 'حقل إلزامي' : null),
+                          (canPickLink ? 'اختر سجلاً موجوداً في ERPNext' : hasMissingLinkTarget ? 'نوع السجل غير محدد في تعريف ERPNext' : isDynamicLink ? 'حدد نوع المرجع أولاً' : requiredNow ? 'حقل إلزامي' : null),
                       suffixIcon: isDate || isDateTime
                         ? const Icon(Icons.calendar_today_outlined)
                         : isTime ? const Icon(Icons.access_time)
@@ -923,7 +947,55 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                             tooltip: 'اختيار سجل',
                             onPressed: readOnlyNow ? null : () async {
                               final target = isLink ? f['options'].toString() : dynamicLinkTarget.trim();
-                              final selected = await _pickLinkValue(target);
+                              final linkFilters = <List<dynamic>>[];
+                              final companyValue = (
+                                controllers['company']?.text ??
+                                selections['company'] ??
+                                source?['company']?.toString() ??
+                                ''
+                              ).trim();
+                              final parentGroupField = switch ('${widget.definition.doctype}::$key') {
+                                'Account::parent_account' => true,
+                                'Warehouse::parent_warehouse' => true,
+                                'Cost Center::parent_cost_center' => true,
+                                'Item Group::parent_item_group' => true,
+                                'Customer Group::parent_customer_group' => true,
+                                'Supplier Group::parent_supplier_group' => true,
+                                'Territory::parent_territory' => true,
+                                'Sales Person::parent_sales_person' => true,
+                                _ => false,
+                              };
+                              if (parentGroupField) {
+                                if (companyValue.isNotEmpty &&
+                                    {'Account', 'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
+                                  linkFilters.add(['company', '=', companyValue]);
+                                }
+                                if ({'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
+                                  linkFilters.add(['disabled', '=', 0]);
+                                }
+                                linkFilters.add(['is_group', '=', 1]);
+                                if (widget.definition.doctype == 'Account' &&
+                                    key == 'parent_account') {
+                                  final left = source?['lft'];
+                                  final right = source?['rgt'];
+                                  if (left is num && right is num) {
+                                    linkFilters.add(['lft', 'not between', [left, right]]);
+                                  }
+                                }
+                              } else if (companyValue.isNotEmpty &&
+                                  {
+                                    'Account',
+                                    'Bank Account',
+                                    'Cost Center',
+                                    'Warehouse',
+                                    'Project',
+                                    'Employee',
+                                    'Sales Taxes and Charges Template',
+                                    'Purchase Taxes and Charges Template',
+                                  }.contains(target)) {
+                                linkFilters.add(['company', '=', companyValue]);
+                              }
+                              final selected = await _pickLinkValue(target, filters: linkFilters);
                               if (selected != null) { controller.text = selected; refresh(() {}); }
                             },
                             icon: const Icon(Icons.search),
@@ -1039,7 +1111,11 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
       )),
     );
     for (final c in controllers.values) { c.dispose(); }
-    if (saved == true && mounted) { _generation++; await _load(); }
+    if (saved == true && mounted) {
+      _generation++;
+      await _load();
+      if (widget.closeOnSave && mounted) Navigator.of(context).pop(true);
+    }
   }
 
 

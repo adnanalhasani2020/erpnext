@@ -31,6 +31,7 @@ on:
       - feature/flutter-accounting-hr-operations
       - feature/flutter-mobile-integration
       - feature/flutter-doctype-activity-parity
+      - feat/accounting-master-data-mobile-completion
     paths:
       - "mobile_app/lib/**"
       - "mobile_app/test/**"
@@ -41,7 +42,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: mobile-android-${{ github.ref }}
+  group: mobile-android-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -87,11 +88,13 @@ jobs:
               if is_kotlin_dsl else
               '        maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
           )
-          if mirror not in content:
-              if marker not in content:
-                  raise SystemExit(f"Could not find mavenCentral() in generated {settings}")
-              content = content.replace(marker, mirror + "\n" + marker, 1)
-              settings.write_text(content)
+          if marker not in content:
+              raise SystemExit(f"Could not find mavenCentral() in generated {settings}")
+          for repository_marker in (marker, "        gradlePluginPortal()"):
+              adjacent = mirror + "\n" + repository_marker
+              if repository_marker in content and adjacent not in content:
+                  content = content.replace(repository_marker, adjacent)
+          settings.write_text(content)
 
           # Recent Android plugins used by the app require API 36 at compile time.
           # Keep minSdk/targetSdk unchanged so Android 12 devices remain supported.
