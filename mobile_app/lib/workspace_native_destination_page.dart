@@ -145,15 +145,24 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
 
   Widget _workspaceContent() {
     final workspace = _workspace!;
-    final rawLinks = workspace['links'] is List ? workspace['links'] as List
-        : workspace['sidebar_items'] is List ? workspace['sidebar_items'] as List : const [];
+    final rawLinks = <dynamic>[
+      if (workspace['links'] is List) ...(workspace['links'] as List),
+      if (workspace['sidebar_items'] is List) ...(workspace['sidebar_items'] as List),
+    ];
     final groups = <String, List<Map<String, dynamic>>>{};
+    final seenLinks = <String>{};
     var section = 'عام';
     var hiddenCard = false;
     for (final raw in rawLinks) {
       if (raw is! Map) continue;
       final link = Map<String, dynamic>.from(raw);
       final type = link['type']?.toString() ?? '';
+      final linkType = (link['link_type'] ?? type).toString();
+      final target = (link['link_to'] ?? '').toString();
+      if (target.isNotEmpty && linkType.isNotEmpty) {
+        final signature = '${linkType}::${target}::${jsonEncode(_parseRouteOptions(link['route_options']))}';
+        if (!seenLinks.add(signature)) continue;
+      }
       if (type == 'Card Break' || type == 'Section Break' || type == 'Header') {
         hiddenCard = link['hidden'] == 1 || link['hidden'] == true;
         final heading = link['label']?.toString().trim() ?? '';
