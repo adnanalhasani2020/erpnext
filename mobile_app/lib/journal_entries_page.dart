@@ -32,6 +32,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
   String _isOpening = 'No';
   String? _voucherType;
   List<String> _voucherTypes = const [];
+  List<String> _openingOptions = const [];
+  List<String> _advanceOptions = const [];
   bool _voucherTypesLoading = false;
   List<core.Map<String, dynamic>> _accountOptions = [];
   List<String> _referenceTypes = const [];
