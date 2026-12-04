@@ -29,6 +29,7 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
   Map<String, dynamic>? _workspace;
   Map<String, dynamic>? _record;
   Map<String, dynamic>? _meta;
+  Map<String, Map<String, dynamic>> _recordChildMeta = {};
   List<Map<String, dynamic>> _numberCards = const [];
 
   @override
@@ -83,8 +84,26 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
         final name = widget.target.substring(split + 1);
         final doc = await widget.api.fetchDocTypeDocument(doctype: doctype, name: name);
         final meta = await widget.api.fetchDocTypeMeta(doctype);
+        final childMeta = <String, Map<String, dynamic>>{};
+        final tableFields = (meta['fields'] as List? ?? const [])
+            .whereType<Map>()
+            .where((field) => const {'Table', 'Table MultiSelect'}.contains(field['fieldtype']?.toString()));
+        for (final field in tableFields) {
+          final childDoctype = field['options']?.toString().trim() ?? '';
+          if (childDoctype.isEmpty || childMeta.containsKey(childDoctype)) continue;
+          try {
+            childMeta[childDoctype] = await widget.api.fetchDocTypeMeta(childDoctype);
+          } catch (_) {
+            // Keep child rows visible with their raw field names if metadata is unavailable.
+          }
+        }
         if (!mounted) return;
-        setState(() { _record = doc; _meta = meta; _loading = false; });
+        setState(() {
+          _record = doc;
+          _meta = meta;
+          _recordChildMeta = childMeta;
+          _loading = false;
+        });
         return;
       }
       if (widget.linkType == 'Page') {
@@ -263,7 +282,9 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
     final record = _record!;
     final fields = (_meta?['fields'] as List? ?? const []).whereType<Map>().where((field) {
       final type = field['fieldtype']?.toString() ?? '';
-      return field['fieldname'] is String && !{'Section Break','Column Break','Tab Break','HTML','Table','Table MultiSelect','Button'}.contains(type) && field['hidden'] != 1;
+      return field['fieldname'] is String &&
+          !{'Section Break','Column Break','Tab Break','HTML','Button'}.contains(type) &&
+          field['hidden'] != 1;
     }).toList();
     final dashboardCharts = widget.linkType == 'Dashboard' && record['charts'] is List ? record['charts'] as List : const [];
     final dashboardCards = widget.linkType == 'Dashboard' && record['cards'] is List ? record['cards'] as List : const [];
@@ -290,7 +311,55 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
             label: (raw['label'] ?? raw['chart'] ?? 'مخطط').toString(),
           ),
       for (final field in fields)
-        if (record[field['fieldname']] != null && record[field['fieldname']].toString().isNotEmpty)
+        if (const {'Table', 'Table MultiSelect'}.contains(field['fieldtype']?.toString())) ...[
+          Builder(builder: (context) {
+            final key = field['fieldname'].toString();
+            final rawRows = record[key];
+            final rows = rawRows is List
+                ? rawRows.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+                : <Map<String, dynamic>>[];
+            final childDoctype = field['options']?.toString() ?? '';
+            final childFields = (_recordChildMeta[childDoctype]?['fields'] as List? ?? const [])
+                .whereType<Map>()
+                .where((childField) =>
+                    childField['fieldname'] is String &&
+                    !{'Section Break','Column Break','Tab Break','HTML','Button','Table','Table MultiSelect'}.contains(childField['fieldtype']?.toString()) &&
+                    childField['hidden'] != 1)
+                .toList();
+            return Card(
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              child: ExpansionTile(
+                title: Text((field['label'] ?? key).toString()),
+                subtitle: Text('${rows.length} صف'),
+                children: rows.asMap().entries.map((entry) {
+                  final row = entry.value;
+                  final values = <String>[];
+                  for (final childField in childFields) {
+                    final childKey = childField['fieldname'].toString();
+                    final value = row[childKey];
+                    if (value == null || value.toString().isEmpty) continue;
+                    values.add('${childField['label'] ?? childKey}: $value');
+                  }
+                  final title = [
+                    row['account'], row['item_code'], row['item'], row['employee'],
+                    row['warehouse'], row['expense_type'], row['name'],
+                  ].where((value) => value != null && value.toString().isNotEmpty)
+                      .map((value) => value.toString()).firstOrNull ?? 'صف ${entry.key + 1}';
+                  return ListTile(
+                    dense: true,
+                    title: Text(title),
+                    subtitle: values.isEmpty
+                        ? SelectableText(row.entries
+                            .where((item) => !{'doctype','name','parent','parentfield','parenttype','idx'}.contains(item.key))
+                            .map((item) => '${item.key}: ${item.value}')
+                            .join(' • '))
+                        : SelectableText(values.join(' • ')),
+                  );
+                }).toList(),
+              ),
+            );
+          }),
+        ] else if (record[field['fieldname']] != null && record[field['fieldname']].toString().isNotEmpty)
           Card(margin: const EdgeInsets.symmetric(vertical: 3), child: ListTile(
             title: Text((field['label'] ?? field['fieldname']).toString()),
             subtitle: SelectableText(record[field['fieldname']].toString()),
