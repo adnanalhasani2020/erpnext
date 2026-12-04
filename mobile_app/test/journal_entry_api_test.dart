@@ -59,6 +59,10 @@ void main() {
           'doctype': 'Bank Account', 'name': 'BA-001', 'company': 'Company A',
           'is_company_account': 1, 'disabled': 0,
         }}));
+      } else if (segments.contains('Party Type')) {
+        request.response.write(jsonEncode({'data': {
+          'doctype': 'Party Type', 'name': 'Customer', 'account_type': 'Receivable',
+        }}));
       } else if (segments.contains('Customer')) {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Customer', 'name': 'CUST-001',
@@ -75,7 +79,8 @@ void main() {
           'company': 'Company A',
           'is_group': 0,
           'disabled': 0,
-          'account_currency': account == 'Foreign Bank - AC' ? 'EUR' : 'USD',
+          'account_type': account == 'Foreign Receivable - AC' ? 'Receivable' : 'Income',
+          'account_currency': account == 'Foreign Receivable - AC' ? 'EUR' : 'USD',
         }}));
       } else if (request.method == 'POST' && segments.contains('Journal Entry')) {
         submittedPayload = jsonDecode(await utf8.decoder.bind(request).join()) as core.Map<String, dynamic>;
@@ -99,7 +104,7 @@ void main() {
         remark: 'Foreign currency test',
         accounts: const [
           {
-            'account': 'Foreign Bank - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5,
+            'account': 'Foreign Receivable - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5,
             'party_type': 'Customer', 'party': 'CUST-001',
             'reference_type': 'Sales Invoice', 'reference_name': 'SINV-001',
             'bank_account': 'BA-001', 'reference_due_date': '2026-12-15',
@@ -193,7 +198,7 @@ void main() {
           'company': 'Company A', 'docstatus': 1,
           'accounts': [
             {
-              'account': 'Foreign Bank - AC',
+              'account': 'Foreign Receivable - AC',
               'debit_in_account_currency': 10,
               'credit_in_account_currency': 0,
               'debit': 25, 'credit': 0, 'exchange_rate': 2.5,
@@ -217,7 +222,7 @@ void main() {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Account', 'name': account, 'company': 'Company A',
           'is_group': 0, 'disabled': 0,
-          'account_currency': account == 'Foreign Bank - AC' ? 'EUR' : 'USD',
+          'account_currency': account == 'Foreign Receivable - AC' ? 'EUR' : 'USD',
         }}));
       } else if (request.method == 'POST' && segments.contains('Journal Entry')) {
         payload = jsonDecode(await utf8.decoder.bind(request).join()) as core.Map<String, dynamic>;
