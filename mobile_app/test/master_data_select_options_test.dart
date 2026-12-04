@@ -25,12 +25,12 @@ void main() {
                   {
                     'fieldname': 'valuation_method',
                     'fieldtype': 'Select',
-                    'options': 'FIFO\\nMoving Average',
+                    'options': 'FIFO\nMoving Average',
                   },
                   {
                     'fieldname': 'default_material_request_type',
                     'fieldtype': 'Select',
-                    'options': 'Purchase\\nManufacture\\nMaterial Transfer',
+                    'options': 'Purchase\nManufacture\nMaterial Transfer',
                   },
                 ],
               },
