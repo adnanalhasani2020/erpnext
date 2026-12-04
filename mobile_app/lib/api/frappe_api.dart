@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../models/erp_models.dart';
+import 'report_filter_parser.dart';
 
 part 'frappe_api_core.dart';
 part 'master_data_api.dart';
