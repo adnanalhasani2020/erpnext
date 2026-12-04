@@ -539,7 +539,14 @@ mixin ReportsApiMixin on _FrappeApiCore {
     // Script Report filters are often declared in report JS, not Report.filters.
     // Recover static literals only; client scripts and callbacks are never run.
     if (filters.isEmpty && message['script'] is String) {
-      filters = _extractStaticReportFilters(message['script'] as String);
+      final script = message['script'] as String;
+      filters = _extractStaticReportFilters(script);
+      // Stock Balance delegates its filter array to a shared ERPNext helper,
+      // so get_script returns no inline literal to parse. Mirror only that
+      // helper's declarative field metadata; no helper JavaScript is executed.
+      if (filters.isEmpty && script.contains('get_stock_balance_report_settings()')) {
+        filters = _stockBalanceReportFilters();
+      }
     }
     return <String, dynamic>{'name': name, 'filters': filters};
   }
@@ -670,6 +677,25 @@ mixin ReportsApiMixin on _FrappeApiCore {
     }
     return filters;
   }
+
+
+  List<core.Map<String, dynamic>> _stockBalanceReportFilters() => [
+    {'fieldname': 'company', 'label': 'Company', 'fieldtype': 'Link', 'options': 'Company'},
+    {'fieldname': 'from_date', 'label': 'From Date', 'fieldtype': 'Date', 'reqd': 1},
+    {'fieldname': 'to_date', 'label': 'To Date', 'fieldtype': 'Date', 'reqd': 1},
+    {'fieldname': 'item_group', 'label': 'Item Group', 'fieldtype': 'Link', 'options': 'Item Group'},
+    {'fieldname': 'item_code', 'label': 'Items', 'fieldtype': 'MultiSelectList', 'options': 'Item'},
+    {'fieldname': 'warehouse', 'label': 'Warehouses', 'fieldtype': 'MultiSelectList', 'options': 'Warehouse'},
+    {'fieldname': 'warehouse_type', 'label': 'Warehouse Type', 'fieldtype': 'Link', 'options': 'Warehouse Type'},
+    {'fieldname': 'valuation_field_type', 'label': 'Valuation Field Type', 'fieldtype': 'Select', 'options': 'Currency\nFloat', 'default': 'Currency'},
+    {'fieldname': 'include_uom', 'label': 'Include UOM', 'fieldtype': 'Link', 'options': 'UOM'},
+    {'fieldname': 'show_alt_uom_balance', 'label': 'Show Alternate UOM Balance', 'fieldtype': 'Check', 'default': 0},
+    {'fieldname': 'show_variant_attributes', 'label': 'Show Variant Attributes', 'fieldtype': 'Check'},
+    {'fieldname': 'show_stock_ageing_data', 'label': 'Show Stock Ageing Data', 'fieldtype': 'Check'},
+    {'fieldname': 'ignore_closing_balance', 'label': 'Ignore Closing Balance', 'fieldtype': 'Check', 'default': 0},
+    {'fieldname': 'include_zero_stock_items', 'label': 'Include Zero Stock Items', 'fieldtype': 'Check', 'default': 1},
+    {'fieldname': 'show_dimension_wise_stock', 'label': 'Show Dimension Wise Stock', 'fieldtype': 'Check', 'default': 0},
+  ];
 
   Future<core.Map<String, dynamic>> fetchWorkspaceReportDefinition({
     required String reportName,
