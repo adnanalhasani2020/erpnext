@@ -21,8 +21,13 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
         if (message is! core.Map<String, dynamic>) {
           throw const FormatException('استجابة مساحات العمل غير متوقعة.');
         }
-        final pages = message['pages'] ?? message['workspace_pages'];
-        if (pages is! List) {
+        final rawPages = message['pages'] ?? message['workspace_pages'];
+        final pages = rawPages is List
+            ? rawPages
+            : rawPages is core.Map<String, dynamic> && rawPages['pages'] is List
+                ? rawPages['pages'] as List
+                : null;
+        if (pages == null) {
           throw const FormatException('قائمة مساحات العمل غير متاحة في استجابة الخادم.');
         }
         workspaceMessage = <String, dynamic>{...message, 'pages': pages};
@@ -60,9 +65,29 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
           return core.Map<String, dynamic>.from(row);
         }
         final merged = <String, dynamic>{...row, ...document};
-        // Desk sidebar links are supplied beside the Workspace summary, not
-        // stored in the Workspace DocType document. Preserve them when the
-        // detail read succeeds so mobile can show sidebar-only reports.
+        // Frappe v16 returns module-keyed sidebars separately from workspace
+        // pages. They are not fields on the Workspace DocType, so attach the
+        // matching shell's permission-filtered items before returning.
+        final moduleSidebars = workspaceMessage?['module_sidebars'];
+        if (moduleSidebars is core.Map) {
+          final workspaceModule = (document['module'] ?? row['module'] ?? '').toString();
+          final workspaceName = name;
+          final workspaceTitle = (document['title'] ?? row['title'] ?? '').toString();
+          core.Map<String, dynamic>? sidebar;
+          for (final key in [workspaceName, workspaceTitle, workspaceModule]) {
+            final candidate = moduleSidebars[key];
+            if (candidate is core.Map<String, dynamic> && candidate['items'] is List) {
+              sidebar = candidate;
+              break;
+            }
+          }
+          sidebar ??= moduleSidebars.values.whereType<core.Map<String, dynamic>>().cast<core.Map<String, dynamic>?>().firstWhere(
+            (candidate) => candidate?['module']?.toString() == workspaceModule && candidate?['items'] is List,
+            orElse: () => null,
+          );
+          if (sidebar != null) merged['sidebar_items'] = sidebar['items'];
+        }
+        // Older Desk payloads may provide sidebar rows directly on the page.
         final summarySidebar = row['sidebar_items'];
         if (summarySidebar is List && summarySidebar.isNotEmpty) {
           merged['sidebar_items'] = summarySidebar;
