@@ -54,6 +54,7 @@ void main() {
 
       final valuationLabel = find.text('طريقة التقييم');
       expect(valuationLabel, findsOneWidget);
+      await tester.ensureVisible(valuationLabel);
       await tester.tap(valuationLabel);
       await tester.pumpAndSettle();
       expect(find.text('FIFO'), findsWidgets);
@@ -63,6 +64,7 @@ void main() {
 
       final requestTypeLabel = find.text('نوع طلب المواد الافتراضي');
       expect(requestTypeLabel, findsOneWidget);
+      await tester.ensureVisible(requestTypeLabel);
       await tester.tap(requestTypeLabel);
       await tester.pumpAndSettle();
       expect(find.text('Purchase'), findsOneWidget);
