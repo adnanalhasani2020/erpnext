@@ -815,20 +815,33 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                     onChanged: saving || readOnlyNow ? null : (value) => refresh(() => checks[key] = value ?? false),
                   );
                 }
-                if (type == 'Select' && options.isNotEmpty) {
-                  final current = selections[key];
-                  final items = <String>{...options, if (current != null && current.isNotEmpty) current}.toList();
+                if (type == 'Select') {
+                  final current = selections[key] ?? '';
+                  final items = <String>{
+                    ...options,
+                    if (current.isNotEmpty) current,
+                  }.toList(growable: false);
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: DropdownButtonFormField<String>(
-                      initialValue: current != null && current.isNotEmpty ? current : null,
+                      initialValue: current.isNotEmpty ? current : null,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: label),
-                      items: items.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-                      onChanged: saving || readOnlyNow ? null : (value) {
-                      clearDependentDynamicLinks(key);
-                      refresh(() => selections[key] = value);
-                    },
+                      decoration: InputDecoration(
+                        labelText: label,
+                        helperText: options.isEmpty
+                            ? 'خيارات هذا الحقل غير متاحة في تعريف ERPNext؛ لا يمكن إدخال قيمة حرة.'
+                            : requiredNow ? 'حقل إلزامي' : null,
+                      ),
+                      items: items.map((value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(value, overflow: TextOverflow.ellipsis),
+                      )).toList(),
+                      onChanged: saving || readOnlyNow || options.isEmpty
+                          ? null
+                          : (value) {
+                              clearDependentDynamicLinks(key);
+                              refresh(() => selections[key] = value);
+                            },
                     ),
                   );
                 }
@@ -837,13 +850,16 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                 final isDateTime = type == 'Datetime';
                 final isTime = type == 'Time';
                 final isAttachment = type == 'Attach' || type == 'Attach Image';
-                final isLink = type == 'Link' && (f['options']?.toString().trim().isNotEmpty ?? false);
+                final isLink = type == 'Link';
+                final linkTarget = f['options']?.toString().trim() ?? '';
+                final hasMissingLinkTarget = isLink && linkTarget.isEmpty;
                 final dynamicLinkField = f['options']?.toString() ?? '';
                 final dynamicLinkTarget = selections[dynamicLinkField] ??
                     controllers[dynamicLinkField]?.text ??
                     source?[dynamicLinkField]?.toString() ?? '';
                 final isDynamicLink = type == 'Dynamic Link';
-                final canPickLink = isLink || (isDynamicLink && dynamicLinkTarget.trim().isNotEmpty);
+                final canPickLink = (isLink && linkTarget.isNotEmpty) ||
+                    (isDynamicLink && dynamicLinkTarget.trim().isNotEmpty);
                 final isMultiline = const {'Text', 'Long Text', 'Small Text', 'Text Editor', 'Code'}.contains(type);
                 final keyboard = const {'Int','Float','Currency','Percent'}.contains(type)
                     ? const TextInputType.numberWithOptions(decimal: true)
@@ -860,7 +876,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                       refresh(() {});
                     },
                     keyboardType: keyboard,
-                    enabled: !readOnlyNow && !(isDynamicLink && dynamicLinkTarget.trim().isEmpty),
+                    enabled: !readOnlyNow && !hasMissingLinkTarget && !(isDynamicLink && dynamicLinkTarget.trim().isEmpty),
                     readOnly: isDate || isDateTime || isTime || isAttachment || isLink || isDynamicLink || readOnlyNow,
                     obscureText: type == 'Password',
                     autocorrect: type != 'Password',
@@ -910,7 +926,7 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                     decoration: InputDecoration(
                       labelText: label,
                       helperText: pendingAttachments[key]?.name ??
-                          (canPickLink ? 'اختر سجلاً موجوداً في ERPNext' : isDynamicLink ? 'حدد نوع المرجع أولاً' : requiredNow ? 'حقل إلزامي' : null),
+                          (canPickLink ? 'اختر سجلاً موجوداً في ERPNext' : hasMissingLinkTarget ? 'نوع السجل غير محدد في تعريف ERPNext' : isDynamicLink ? 'حدد نوع المرجع أولاً' : requiredNow ? 'حقل إلزامي' : null),
                       suffixIcon: isDate || isDateTime
                         ? const Icon(Icons.calendar_today_outlined)
                         : isTime ? const Icon(Icons.access_time)
