@@ -285,6 +285,22 @@ class _ProcessPaymentReconciliationPageState
     return selected;
   }
 
+  Future<void> _pickParty() async {
+    if (_saving || _loadingPartyAccounts) return;
+    final selected = await _chooseProcessReference(
+      doctype: _partyType,
+      label: _partyType == 'Customer' ? 'العميل' : _partyType == 'Supplier' ? 'المورد' : 'الموظف',
+      current: _party.text,
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _party.text = selected;
+      _receivableAccount.clear();
+      _advanceAccount.clear();
+    });
+    await _loadPartyAccounts();
+  }
+
   Future<void> _loadPartyAccounts() async {
     final company = _company;
     final party = _party.text.trim();
@@ -718,25 +734,12 @@ class _ProcessPaymentReconciliationPageState
                   controller: _party,
                   readOnly: true,
                   enabled: !_saving && !_loadingPartyAccounts,
+                  onTap: _pickParty,
                   decoration: InputDecoration(
                     labelText: 'الطرف',
                     suffixIcon: IconButton(
                       tooltip: 'اختيار الطرف من ERPNext',
-                      onPressed: _saving || _loadingPartyAccounts ? null : () async {
-                        final selected = await _chooseProcessReference(
-                          doctype: _partyType,
-                          label: _partyType == 'Customer' ? 'العميل' : _partyType == 'Supplier' ? 'المورد' : 'الموظف',
-                          current: _party.text,
-                        );
-                        if (selected != null && mounted) {
-                          setState(() {
-                            _party.text = selected;
-                            _receivableAccount.clear();
-                            _advanceAccount.clear();
-                          });
-                          _loadPartyAccounts();
-                        }
-                      },
+                      onPressed: _saving || _loadingPartyAccounts ? null : _pickParty,
                       icon: _loadingPartyAccounts
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                           : const Icon(Icons.search),
