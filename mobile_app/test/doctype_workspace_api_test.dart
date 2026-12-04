@@ -14,16 +14,21 @@ void main() {
         if (request.uri.path == '/api/method/frappe.sessions.get') {
           request.response.write(jsonEncode({
             'message': {
-              'workspace_pages': [
-                {
+              'workspace_pages': {
+                'pages': [
+                  {'name': 'Selling', 'title': 'Selling', 'module': 'Selling'},
+                ],
+              },
+              'module_sidebars': {
+                'Selling': {
                   'name': 'Selling',
-                  'title': 'Selling',
-                  'sidebar_items': [
+                  'module': 'Selling',
+                  'items': [
                     {'type': 'Section Break', 'label': 'Reports'},
-                    {'type': 'Link', 'link_type': 'Report', 'link_to': 'Sales Person-wise Transaction Summary'},
+                    {'type': 'Link', 'link_type': 'report', 'link_to': 'Sales Person-wise Transaction Summary'},
                   ],
                 },
-              ],
+              },
             },
           }));
         } else if (request.uri.path == '/api/resource/Workspace/Selling') {
