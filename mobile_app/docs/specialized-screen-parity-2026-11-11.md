@@ -240,3 +240,6 @@ Stock Balance is a special case: its report script delegates the filter definiti
 
 
 The static filter parser is isolated in api/report_filter_parser.dart and imported by the existing Frappe API library. Common commercial report names and filter labels also receive Arabic display labels in the native report screen; the underlying report name, fieldname and submitted values remain unchanged for ERPNext.
+
+
+The shared ERPNext Sales/Purchase Trends filter objects are also mirrored as declarative metadata when a trend report extends those helpers rather than defining an inline filter array. This restores period, grouping, basis, fiscal year and item selectors for Sales Invoice/Order/Quotation Trends and Purchase Invoice/Order/Receipt Trends without running the shared JavaScript.
