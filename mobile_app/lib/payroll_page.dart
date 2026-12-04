@@ -103,7 +103,7 @@ class _PayrollPageState extends State<PayrollPage> {
         row['account_type'] == 'Payable' &&
         row['is_group'] != 1 && row['is_group'] != true
       ).toList();
-      final currencies = (results[3] as List<core.Map<String, dynamic>>)
+      final currencies = results[3]
           .where((row) => row['enabled'] != 0 && row['enabled'] != false)
           .toList(growable: false);
       setState(() {
