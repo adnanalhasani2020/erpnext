@@ -57,7 +57,7 @@ void main() {
       } else if (segments.contains('Bank Account')) {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Bank Account', 'name': 'BA-001', 'company': 'Company A',
-          'is_company_account': 1, 'disabled': 0,
+          'is_company_account': 1, 'disabled': 0, 'account': 'Local Bank - AC',
         }}));
       } else if (segments.contains('Party Type')) {
         request.response.write(jsonEncode({'data': {
@@ -79,7 +79,7 @@ void main() {
           'company': 'Company A',
           'is_group': 0,
           'disabled': 0,
-          'account_type': account == 'Foreign Receivable - AC' ? 'Receivable' : 'Income',
+          'account_type': account == 'Foreign Receivable - AC' ? 'Receivable' : 'Bank',
           'account_currency': account == 'Foreign Receivable - AC' ? 'EUR' : 'USD',
         }}));
       } else if (request.method == 'POST' && segments.contains('Journal Entry')) {
@@ -107,10 +107,10 @@ void main() {
             'account': 'Foreign Receivable - AC', 'debit': 10, 'credit': 0, 'exchange_rate': 2.5,
             'party_type': 'Customer', 'party': 'CUST-001',
             'reference_type': 'Sales Invoice', 'reference_name': 'SINV-001',
-            'bank_account': 'BA-001', 'reference_due_date': '2026-12-15',
+            'reference_due_date': '2026-12-15',
             'is_advance': 'Yes', 'user_remark': 'Line note',
           },
-          {'account': 'Local Income - AC', 'debit': 0, 'credit': 25, 'exchange_rate': 1},
+          {'account': 'Local Bank - AC', 'debit': 0, 'credit': 25, 'exchange_rate': 1, 'bank_account': 'BA-001'},
         ],
       );
       expect(result['name'], 'JV-MULTI-0001');
@@ -124,7 +124,7 @@ void main() {
       expect(rows[0]['party'], 'CUST-001');
       expect(rows[0]['reference_type'], 'Sales Invoice');
       expect(rows[0]['reference_name'], 'SINV-001');
-      expect(rows[0]['bank_account'], 'BA-001');
+      expect(rows[1]['bank_account'], 'BA-001');
       expect(rows[0]['reference_due_date'], '2026-12-15');
       expect(rows[0]['is_advance'], 'Yes');
       expect(rows[0]['user_remark'], 'Line note');
@@ -204,7 +204,7 @@ void main() {
               'debit': 25, 'credit': 0, 'exchange_rate': 2.5,
             },
             {
-              'account': 'Local Income - AC',
+              'account': 'Local Bank - AC',
               'debit_in_account_currency': 0,
               'credit_in_account_currency': 25,
               'debit': 0, 'credit': 25, 'exchange_rate': 1,
