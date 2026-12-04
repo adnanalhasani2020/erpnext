@@ -897,11 +897,13 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             final isGroup = row['is_group'] == 1 || row['is_group'] == true;
             final accountName = row['name']?.toString() ?? '';
             final isCollapsed = _collapsedGroups.contains(accountName);
+            final balanceText = _balanceLabel(row);
             return Padding(
               padding: EdgeInsetsDirectional.only(start: _accountDepth(row) * 16.0),
               child: ListTile(
                 leading: Icon(isGroup ? Icons.account_tree_outlined : Icons.account_balance_wallet_outlined),
                 title: Text(row['account_name']?.toString() ?? row['name']?.toString() ?? ''),
+                isThreeLine: balanceText != null,
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -911,7 +913,7 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
                       row['account_type']?.toString() ?? row['root_type']?.toString() ?? '',
                       row['parent_account']?.toString() ?? '',
                     ].where((v) => v.isNotEmpty).join(' • ')),
-                    if (_balanceLabel(row) case final balance?)
+                    if (balanceText case final balance?)
                       Text(
                         'الرصيد: $balance',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
