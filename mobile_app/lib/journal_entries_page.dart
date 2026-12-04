@@ -931,7 +931,18 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
       ..._drafts.map((row) => Card(child: ListTile(
         title: Text('${row['name']?.toString() ?? ''} • ${row['docstatus'] == 1 ? 'مرحّل' : row['docstatus'] == 2 ? 'ملغى' : 'مسودة'}'),
         subtitle: Text('${row['posting_date'] ?? ''} • مدين ${row['total_debit'] ?? '—'} • دائن ${row['total_credit'] ?? '—'}'),
-        onTap: _loading || _loadingMore || _saving || _submitting || row['docstatus'] != 0 ? null : () => _edit(row),
+        onTap: _loading || _loadingMore || _saving || _submitting
+            ? null
+            : row['docstatus'] == 0
+                ? () => _edit(row)
+                : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => WorkspaceNativeDestinationPage(
+                      api: widget.api,
+                      title: 'القيد • ${row['name']?.toString() ?? ''}',
+                      linkType: 'DocTypeDocument',
+                      target: 'Journal Entry|${row['name']?.toString() ?? ''}',
+                    ),
+                  )),
         trailing: row['docstatus'] == 0
           ? IconButton(tooltip: 'ترحيل', onPressed: _submitting ? null : () => _submit(row), icon: const Icon(Icons.publish))
           : row['docstatus'] == 1
