@@ -284,7 +284,7 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
       final type = field['fieldtype']?.toString() ?? '';
       return field['fieldname'] is String &&
           !{'Section Break','Column Break','Tab Break','HTML','Button'}.contains(type) &&
-          field['hidden'] != 1;
+          field['hidden'] != 1 && field['hidden'] != true;
     }).toList();
     final dashboardCharts = widget.linkType == 'Dashboard' && record['charts'] is List ? record['charts'] as List : const [];
     final dashboardCards = widget.linkType == 'Dashboard' && record['cards'] is List ? record['cards'] as List : const [];
@@ -324,7 +324,7 @@ class _WorkspaceNativeDestinationPageState extends State<WorkspaceNativeDestinat
                 .where((childField) =>
                     childField['fieldname'] is String &&
                     !{'Section Break','Column Break','Tab Break','HTML','Button','Table','Table MultiSelect'}.contains(childField['fieldtype']?.toString()) &&
-                    childField['hidden'] != 1)
+                    childField['hidden'] != 1 && childField['hidden'] != true)
                 .toList();
             return Card(
               margin: const EdgeInsets.symmetric(vertical: 3),
