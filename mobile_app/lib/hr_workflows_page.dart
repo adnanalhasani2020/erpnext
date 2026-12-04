@@ -609,9 +609,20 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
                 onChanged: (value) => refresh(() => status = value ?? 'Present'),
               ),
               if (status == 'On Leave')
-                TextFormField(initialValue: leaveType,
-                  decoration: const InputDecoration(labelText: 'نوع الإجازة'),
-                  onChanged: (value) => leaveType = value),
+                TextFormField(
+                  key: ValueKey('attendance-leave-type-$leaveType'),
+                  initialValue: leaveType,
+                  readOnly: true,
+                  decoration: const InputDecoration(labelText: 'نوع الإجازة', suffixIcon: Icon(Icons.search)),
+                  onTap: () async {
+                    final value = await _chooseHrReference(
+                      doctype: 'Leave Type',
+                      label: 'نوع الإجازة',
+                      current: leaveType,
+                    );
+                    if (value != null && mounted) refresh(() => leaveType = value);
+                  },
+                ),
               const SizedBox(height: 8),
               const Text('سيُنشأ السجل كمسودة، ثم يمكنك مراجعته وترحيله.'),
             ],
