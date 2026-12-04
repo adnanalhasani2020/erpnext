@@ -591,6 +591,86 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
     return depth;
   }
 
+  Future<void> _updateAccountNameAndNumber(core.Map<String, dynamic> row) async {
+    final accountId = row['name']?.toString().trim() ?? '';
+    if (accountId.isEmpty) return;
+    final accountName = TextEditingController(text: row['account_name']?.toString() ?? '');
+    final accountNumber = TextEditingController(text: row['account_number']?.toString() ?? '');
+    var saving = false;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refresh) => AlertDialog(
+          title: const Text('تحديث اسم الحساب أو رقمه'),
+          content: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: accountName,
+                enabled: !saving,
+                decoration: const InputDecoration(labelText: 'اسم الحساب *'),
+              ),
+              TextField(
+                controller: accountNumber,
+                enabled: !saving,
+                decoration: const InputDecoration(labelText: 'رقم الحساب'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'سيستخدم التطبيق عملية ERPNext الرسمية لتحديث الاسم والرقم وإعادة بناء رمز الحساب مع الحفاظ على ارتباطاته.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          )),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: saving ? null : () async {
+                if (accountName.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(content: Text('اسم الحساب مطلوب.')),
+                  );
+                  return;
+                }
+                refresh(() => saving = true);
+                try {
+                  await widget.api.updateAccountingAccountNameAndNumber(
+                    name: accountId,
+                    accountName: accountName.text,
+                    accountNumber: accountNumber.text,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (error) {
+                  if (dialogContext.mounted) {
+                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                      SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+                    );
+                    refresh(() => saving = false);
+                  }
+                }
+              },
+              child: Text(saving ? 'جارٍ التحديث...' : 'تحديث'),
+            ),
+          ],
+        ),
+      ),
+    );
+    accountName.dispose();
+    accountNumber.dispose();
+    if (saved == true && mounted) {
+      _invalidateAccountBalances();
+      await load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تحديث اسم الحساب أو رقمه من خلال ERPNext.')),
+        );
+      }
+    }
+  }
+
   void showDetails(core.Map<String, dynamic> row) {
     showModalBottomSheet<void>(
       context: context, showDragHandle: true, useSafeArea: true,
@@ -623,6 +703,14 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
             },
             icon: const Icon(Icons.tune_outlined),
             label: const Text('فتح نموذج الحساب الكامل'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(sheetContext);
+              _updateAccountNameAndNumber(row);
+            },
+            icon: const Icon(Icons.drive_file_rename_outline),
+            label: const Text('تحديث اسم/رقم الحساب'),
           ),
           if (!(row['is_group'] == 1 || row['is_group'] == true))
             FilledButton.icon(
