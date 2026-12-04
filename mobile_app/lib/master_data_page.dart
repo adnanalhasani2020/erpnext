@@ -541,8 +541,7 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
           Text((editing ? 'تعديل ' : 'إضافة ') + label, style: Theme.of(context).textTheme.titleLarge),
           if (editing) Text(widget.name!),
           if (error != null) Card(child: Padding(padding: const EdgeInsets.all(10), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))),
-          if (editing)
-            OutlinedButton.icon(
+          OutlinedButton.icon(
               onPressed: saving ? null : () async {
                 final changed = await Navigator.of(context).push<bool>(
                   MaterialPageRoute<bool>(
@@ -558,7 +557,13 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
                     ),
                   ),
                 );
-                if (changed == true && mounted) await load();
+                if (changed == true && mounted) {
+                  if (editing) {
+                    await load();
+                  } else {
+                    Navigator.of(context).pop(true);
+                  }
+                }
               },
               icon: const Icon(Icons.tune_outlined),
               label: const Text('فتح النموذج الكامل وحقول ERPNext الإضافية'),
