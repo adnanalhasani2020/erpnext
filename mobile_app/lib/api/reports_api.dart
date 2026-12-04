@@ -398,15 +398,38 @@ mixin ReportsApiMixin on _FrappeApiCore {
         ? rawFilters.whereType<core.Map>().map((row) =>
             core.Map<String, dynamic>.from(row)).toList(growable: false)
         : <core.Map<String, dynamic>>[];
-    if (filters.isEmpty && message['script'] is String) {
+    if (message['script'] is String) {
       final script = message['script'] as String;
-      filters = ReportFilterParser.extractStaticFilters(script);
-      if (filters.isEmpty && script.contains('get_stock_balance_report_settings()')) {
-        filters = ReportFilterParser.stockBalanceFilters();
-      } else if (filters.isEmpty && script.contains('erpnext.sales_trends_filters')) {
-        filters = ReportFilterParser.salesTrendsFilters();
-      } else if (filters.isEmpty && script.contains('erpnext.purchase_trends_filters')) {
-        filters = ReportFilterParser.purchaseTrendsFilters();
+      var scriptFilters = ReportFilterParser.extractStaticFilters(script);
+      if (scriptFilters.isEmpty && script.contains('get_stock_balance_report_settings()')) {
+        scriptFilters = ReportFilterParser.stockBalanceFilters();
+      } else if (scriptFilters.isEmpty && script.contains('erpnext.sales_trends_filters')) {
+        scriptFilters = ReportFilterParser.salesTrendsFilters();
+      } else if (scriptFilters.isEmpty && script.contains('erpnext.purchase_trends_filters')) {
+        scriptFilters = ReportFilterParser.purchaseTrendsFilters();
+      }
+      if (scriptFilters.isNotEmpty) {
+        final reportFiltersByName = <String, core.Map<String, dynamic>>{};
+        for (final filter in filters) {
+          final fieldname = filter['fieldname']?.toString() ?? '';
+          if (fieldname.isNotEmpty) reportFiltersByName[fieldname] = filter;
+        }
+        final merged = <core.Map<String, dynamic>>[];
+        final seen = <String>{};
+        for (final scriptFilter in scriptFilters) {
+          final fieldname = scriptFilter['fieldname']?.toString() ?? '';
+          final reportFilter = reportFiltersByName[fieldname];
+          merged.add({
+            ...scriptFilter,
+            if (reportFilter != null) ...reportFilter,
+          });
+          if (fieldname.isNotEmpty) seen.add(fieldname);
+        }
+        for (final reportFilter in filters) {
+          final fieldname = reportFilter['fieldname']?.toString() ?? '';
+          if (fieldname.isEmpty || !seen.contains(fieldname)) merged.add(reportFilter);
+        }
+        filters = merged;
       }
     }
     return <String, dynamic>{'name': name, 'filters': filters};
