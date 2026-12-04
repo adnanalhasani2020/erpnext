@@ -385,6 +385,24 @@ mixin AccountingApiMixin on _FrappeApiCore {
           throw FormatException('يجب تحديد نوع الطرف والطرف معاً للحساب $account.');
         }
         if (partyType.isNotEmpty) {
+          final partyTypeResponse = await _send(
+            'GET',
+            '/api/resource/Party%20Type/' + Uri.encodeComponent(partyType),
+          );
+          final partyTypeData = _decode(partyTypeResponse.body);
+          final partyTypeDoc = partyTypeData['data'];
+          final accountType = accountDoc['account_type']?.toString() ?? '';
+          final partyAccountType = partyTypeDoc is core.Map<String, dynamic>
+              ? partyTypeDoc['account_type']?.toString() ?? ''
+              : '';
+          final employeeException = partyType == 'Employee' &&
+              const {'Receivable', 'Payable'}.contains(accountType);
+          if (partyTypeResponse.statusCode < 200 || partyTypeResponse.statusCode >= 300 ||
+              partyTypeDoc is! core.Map<String, dynamic> ||
+              partyTypeDoc['name'] != partyType ||
+              (partyAccountType != accountType && !employeeException)) {
+            throw FormatException('نوع الطرف $partyType غير مسموح للحساب $account.');
+          }
           final partyResponse = await _send(
             'GET',
             '/api/resource/' + Uri.encodeComponent(partyType) + '/' + Uri.encodeComponent(party),
