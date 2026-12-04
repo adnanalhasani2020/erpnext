@@ -151,6 +151,111 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
   }
 
 
+  Future<String?> _chooseHrReference({
+    required String doctype,
+    required String label,
+    String? current,
+  }) async {
+    final query = TextEditingController();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var results = <core.Map<String, dynamic>>[];
+        var offset = 0;
+        var loading = false;
+        var started = false;
+        var hasMore = false;
+        String? loadError;
+        Future<void> load(StateSetter refresh, {bool more = false}) async {
+          if (loading || (more && !hasMore)) return;
+          refresh(() { loading = true; loadError = null; });
+          try {
+            final page = await widget.api.fetchMasterDataRows(
+              doctype: doctype,
+              search: query.text,
+              start: more ? offset : 0,
+            );
+            if (!sheetContext.mounted) return;
+            refresh(() {
+              final eligible = page.where((row) {
+                if (row['disabled'] == 1 || row['disabled'] == true) return false;
+                if (row['company'] != null && row['company'].toString() != _company) return false;
+                if (doctype == 'Employee' && row['status']?.toString() != 'Active') return false;
+                if ((doctype == 'Account' || doctype == 'Cost Center') &&
+                    (row['is_group'] == 1 || row['is_group'] == true)) return false;
+                return true;
+              }).toList(growable: false);
+              if (more) {
+                final known = results.map((row) => row['name']).toSet();
+                results.addAll(eligible.where((row) => !known.contains(row['name'])));
+              } else {
+                results = eligible;
+              }
+              offset = more ? offset + page.length : page.length;
+              hasMore = page.length == FrappeApi.pageSize;
+            });
+          } catch (error) {
+            if (sheetContext.mounted) refresh(() => loadError = error.toString().replaceFirst('Exception: ', ''));
+          } finally {
+            if (sheetContext.mounted) refresh(() => loading = false);
+          }
+        }
+        return StatefulBuilder(builder: (context, refresh) {
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) load(refresh); });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('اختيار $label', style: Theme.of(context).textTheme.titleLarge),
+                TextField(
+                  controller: query,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) { refresh(() { results = []; offset = 0; hasMore = false; }); load(refresh); },
+                  decoration: InputDecoration(labelText: 'ابحث في $label', prefixIcon: const Icon(Icons.search)),
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (loadError != null) ListTile(title: const Text('تعذر تحميل البيانات'), subtitle: Text(loadError!)),
+                Expanded(
+                  child: results.isEmpty && !loading
+                    ? const Center(child: Text('لا توجد سجلات مطابقة'))
+                    : ListView.builder(
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final row = results[index];
+                          final id = row['name']?.toString() ?? '';
+                          final display = (row['employee_name'] ?? row['department_name'] ??
+                            row['designation_name'] ?? row['account_name'] ?? id).toString();
+                          return ListTile(
+                            title: Text(display),
+                            subtitle: Text(id),
+                            trailing: current == id ? const Icon(Icons.check_circle_outline) : null,
+                            onTap: id.isEmpty ? null : () => Navigator.pop(sheetContext, id),
+                          );
+                        },
+                      ),
+                ),
+                if (hasMore) OutlinedButton.icon(
+                  onPressed: loading ? null : () => load(refresh, more: true),
+                  icon: const Icon(Icons.expand_more),
+                  label: const Text('تحميل نتائج إضافية'),
+                ),
+              ]),
+            ),
+          );
+        });
+      },
+    );
+    query.dispose();
+    return selected;
+  }
+
   Future<void> _createEmployee() async {
     final company = _company;
     if (company == null || company.trim().isEmpty) {
@@ -190,8 +295,12 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
                 ],
                 onChanged: (value) => refresh(() => gender = value ?? 'Male'),
               ),
-              TextFormField(controller: department, decoration: const InputDecoration(labelText: 'القسم')),
-              TextFormField(controller: designation, decoration: const InputDecoration(labelText: 'المسمى الوظيفي')),
+              TextFormField(controller: department, readOnly: true,
+                decoration: const InputDecoration(labelText: 'القسم', suffixIcon: Icon(Icons.search)),
+                onTap: () async { final value = await _chooseHrReference(doctype: 'Department', label: 'القسم', current: department.text); if (value != null && mounted) refresh(() => department.text = value); }),
+              TextFormField(controller: designation, readOnly: true,
+                decoration: const InputDecoration(labelText: 'المسمى الوظيفي', suffixIcon: Icon(Icons.search)),
+                onTap: () async { final value = await _chooseHrReference(doctype: 'Designation', label: 'المسمى الوظيفي', current: designation.text); if (value != null && mounted) refresh(() => designation.text = value); }),
               TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
               TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني')),
               const SizedBox(height: 8),
@@ -260,8 +369,12 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
           mainAxisSize: MainAxisSize.min,
           children: [
             TextFormField(controller: name, decoration: const InputDecoration(labelText: 'اسم الموظف'), validator: _required),
-            TextFormField(controller: department, decoration: const InputDecoration(labelText: 'القسم')),
-            TextFormField(controller: designation, decoration: const InputDecoration(labelText: 'المسمى الوظيفي')),
+            TextFormField(controller: department, readOnly: true,
+              decoration: const InputDecoration(labelText: 'القسم', suffixIcon: Icon(Icons.search)),
+              onTap: () async { final value = await _chooseHrReference(doctype: 'Department', label: 'القسم', current: department.text); if (value != null && mounted) refresh(() => department.text = value); }),
+            TextFormField(controller: designation, readOnly: true,
+              decoration: const InputDecoration(labelText: 'المسمى الوظيفي', suffixIcon: Icon(Icons.search)),
+              onTap: () async { final value = await _chooseHrReference(doctype: 'Designation', label: 'المسمى الوظيفي', current: designation.text); if (value != null && mounted) refresh(() => designation.text = value); }),
             TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
             TextFormField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني')),
             DropdownButtonFormField<String>(
@@ -479,7 +592,9 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
           content: Form(key: formKey, child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextFormField(controller: employee, decoration: const InputDecoration(labelText: 'رقم الموظف'), validator: _required),
+              TextFormField(controller: employee, readOnly: true, validator: _required,
+                decoration: const InputDecoration(labelText: 'رقم الموظف', suffixIcon: Icon(Icons.search)),
+                onTap: () async { final value = await _chooseHrReference(doctype: 'Employee', label: 'الموظف', current: employee.text); if (value != null && mounted) refresh(() => employee.text = value); }),
               TextFormField(controller: date, decoration: const InputDecoration(labelText: 'تاريخ الحضور YYYY-MM-DD'), validator: _dateRequired),
               DropdownButtonFormField<String>(
                 initialValue: status,
@@ -552,7 +667,9 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
         content: Form(key: formKey, child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextFormField(controller: employee, decoration: const InputDecoration(labelText: 'رقم الموظف'), validator: _required),
+            TextFormField(controller: employee, readOnly: true, validator: _required,
+              decoration: const InputDecoration(labelText: 'رقم الموظف', suffixIcon: Icon(Icons.search)),
+              onTap: () async { final value = await _chooseHrReference(doctype: 'Employee', label: 'الموظف', current: employee.text); if (value != null && mounted) refresh(() => employee.text = value); }),
             DropdownButtonFormField<String>(
               initialValue: selectedLeaveType,
               isExpanded: true,
@@ -693,7 +810,9 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
           content: SizedBox(width: double.maxFinite, child: Form(key: formKey, child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextFormField(controller: employee, decoration: const InputDecoration(labelText: 'رقم الموظف'), validator: _required),
+              TextFormField(controller: employee, readOnly: true, validator: _required,
+                decoration: const InputDecoration(labelText: 'رقم الموظف', suffixIcon: Icon(Icons.search)),
+                onTap: () async { final value = await _chooseHrReference(doctype: 'Employee', label: 'الموظف', current: employee.text); if (value != null && mounted) refresh(() => employee.text = value); }),
               TextFormField(controller: date, decoration: const InputDecoration(labelText: 'تاريخ المطالبة YYYY-MM-DD'), validator: _dateRequired),
               ...List.generate(lines.length, (index) {
                 final line = lines[index];
@@ -727,8 +846,12 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
                           final parsed = double.tryParse(value?.trim() ?? '');
                           return parsed == null || !parsed.isFinite || parsed <= 0 ? 'أدخل مبلغاً أكبر من صفر' : null;
                         }),
-                      TextFormField(controller: line.account, decoration: const InputDecoration(labelText: 'حساب المصروف (إذا لم يحدد النوع حساباً افتراضياً)')),
-                      TextFormField(controller: line.costCenter, decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)')),
+                      TextFormField(controller: line.account, readOnly: true,
+                        decoration: const InputDecoration(labelText: 'حساب المصروف (إذا لم يحدد النوع حساباً افتراضياً)', suffixIcon: Icon(Icons.search)),
+                        onTap: () async { final value = await _chooseHrReference(doctype: 'Account', label: 'حساب المصروف', current: line.account.text); if (value != null && mounted) refresh(() => line.account.text = value); }),
+                      TextFormField(controller: line.costCenter, readOnly: true,
+                        decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)', suffixIcon: Icon(Icons.search)),
+                        onTap: () async { final value = await _chooseHrReference(doctype: 'Cost Center', label: 'مركز التكلفة', current: line.costCenter.text); if (value != null && mounted) refresh(() => line.costCenter.text = value); }),
                       TextFormField(controller: line.description, maxLines: 2, decoration: const InputDecoration(labelText: 'وصف المصروف')),
                     ]),
                   ),
