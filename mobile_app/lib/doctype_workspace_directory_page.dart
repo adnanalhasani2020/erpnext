@@ -80,6 +80,19 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
     _loadWorkspaceDirectory();
   }
 
+  String _normalizedLinkType(dynamic raw) {
+    switch (raw?.toString().trim().toLowerCase()) {
+      case 'report': return 'Report';
+      case 'doctype':
+      case 'doctype list':
+      case 'doctype_list': return 'DocType';
+      case 'page': return 'Page';
+      case 'dashboard': return 'Dashboard';
+      case 'workspace': return 'Workspace';
+      default: return raw?.toString() ?? '';
+    }
+  }
+
   Map<String, dynamic> _routeOptions(dynamic raw) {
     if (raw is Map) return Map<String, dynamic>.from(raw);
     if (raw is! String || raw.trim().isEmpty) return const {};
@@ -132,7 +145,7 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
         };
         final workspaceLabel = workspaceLabels[workspaceTitle] ?? workspaceTitle;
         if (workspace['type']?.toString() == 'Link') {
-          final linkType = workspace['link_type']?.toString() ?? '';
+          final linkType = _normalizedLinkType(workspace['link_type']);
           final target = workspace['link_to']?.toString().trim() ?? '';
           final supported = _workspaceLinkTypes.contains(linkType);
           final routeOptions = _routeOptions(workspace['route_options']);
@@ -157,7 +170,7 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
           for (final rawShortcut in shortcuts) {
             if (rawShortcut is! Map) continue;
             final shortcut = Map<String, dynamic>.from(rawShortcut);
-            final shortcutType = shortcut['type']?.toString() ?? '';
+            final shortcutType = _normalizedLinkType(shortcut['type']);
             if (!_workspaceLinkTypes.contains(shortcutType) ||
                 (shortcut['hidden'] == 1 || shortcut['hidden'] == true)) continue;
             final doctype = shortcut['link_to']?.toString().trim() ?? '';
@@ -201,7 +214,7 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
           }
           if (hiddenCard) continue;
           final doctype = link['link_to']?.toString().trim() ?? '';
-          final linkType = link['link_type']?.toString() ?? '';
+          final linkType = _normalizedLinkType(link['link_type']);
           final routeOptions = _routeOptions(link['route_options']);
           if (doctype.isEmpty || !_workspaceLinkTypes.contains(linkType) ||
               (link['hidden'] == 1 || link['hidden'] == true) ||
