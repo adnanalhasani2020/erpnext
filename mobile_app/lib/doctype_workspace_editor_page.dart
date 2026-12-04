@@ -986,6 +986,9 @@ class _ErpDocTypeWorkspacePageState extends State<ErpDocTypeWorkspacePage> {
                                     {'Account', 'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
                                   linkFilters.add(['company', '=', companyValue]);
                                 }
+                                if ({'Account', 'Warehouse', 'Cost Center'}.contains(widget.definition.doctype)) {
+                                  linkFilters.add(['disabled', '=', 0]);
+                                }
                                 linkFilters.add(['is_group', '=', 1]);
                               }
                               final selected = await _pickLinkValue(target, filters: linkFilters);
