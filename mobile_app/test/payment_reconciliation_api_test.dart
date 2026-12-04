@@ -248,9 +248,13 @@ void main() {
         partyType: 'Customer',
         party: 'CUS-1',
         receivablePayableAccount: 'Debtors - COMP-1',
+        invoiceLimit: 0,
+        paymentLimit: 0,
         accountingDimensions: const {'business_unit': 'BU-1'},
       );
       expect(document['business_unit'], 'BU-1');
+      expect(document['invoice_limit'], 0);
+      expect(document['payment_limit'], 0);
     } finally {
       api.dispose();
       await server.close(force: true);
