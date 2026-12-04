@@ -123,6 +123,81 @@ void main() {
       await serverTask;
     }
   });
+  test('fetchWorkspaceDirectory keeps workspace-specific sidebar ahead of module fallback', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final serverTask = () async {
+      await for (final request in server) {
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api/method/frappe.desk.desktop.get_workspace_sidebar_items') {
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'Not found'}));
+        } else if (request.uri.path == '/api/method/frappe.sessions.get') {
+          request.response.write(jsonEncode({
+            'message': {
+              'workspace_pages': {
+                'pages': [
+                  {'name': 'Selling', 'title': 'Selling', 'module': 'Selling'},
+                  {'name': 'Financial Reports', 'title': 'Financial Reports', 'module': 'Accounts'},
+                ],
+              },
+              'module_sidebars': {
+                'Selling': {
+                  'name': 'Selling',
+                  'module': 'Selling',
+                  'items': [
+                    {'type': 'Link', 'link_type': 'report', 'link_to': 'Sales Person-wise Transaction Summary'},
+                  ],
+                },
+                'Accounts': {
+                  'name': 'Accounts',
+                  'module': 'Accounts',
+                  'items': [
+                    {'type': 'Link', 'link_type': 'report', 'link_to': 'Module-level Accounts Report'},
+                  ],
+                },
+              },
+            },
+          }));
+        } else if (request.uri.path == '/api/resource/Workspace/Selling') {
+          request.response.write(jsonEncode({
+            'data': {'doctype': 'Workspace', 'name': 'Selling', 'title': 'Selling', 'module': 'Selling', 'links': []},
+          }));
+        } else if (request.uri.path == '/api/resource/Workspace/Financial%20Reports') {
+          request.response.write(jsonEncode({
+            'data': {
+              'doctype': 'Workspace',
+              'name': 'Financial Reports',
+              'title': 'Financial Reports',
+              'module': 'Accounts',
+              'links': [],
+              'sidebar_items': [
+                {'type': 'Link', 'link_type': 'Report', 'link_to': 'Accounts Receivable'},
+              ],
+            },
+          }));
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'Not found'}));
+        }
+        await request.response.close();
+      }
+    }();
+
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      final workspaces = await api.fetchWorkspaceDirectory();
+      final selling = workspaces.firstWhere((row) => row['name'] == 'Selling');
+      final financial = workspaces.firstWhere((row) => row['name'] == 'Financial Reports');
+      expect(selling['sidebar_items'].single['link_to'],
+          'Sales Person-wise Transaction Summary');
+      expect(financial['sidebar_items'].single['link_to'], 'Accounts Receivable');
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
   test('fetchWorkspaceQuickListRows applies interactive search with the saved Workspace filters', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final requestedSearch = <String>[];
