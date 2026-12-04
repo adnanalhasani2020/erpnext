@@ -220,3 +220,17 @@ The generic form also uses the native time picker for ERPNext `Time` fields and 
 ## Sales Person screen alignment — 2026-11-12
 
 The partial Sales Commission screen was removed. The Sales Person Workspace link now opens the native metadata-driven Sales Person DocType list/form, so commission_rate and all other installed DocType fields remain available without presenting a commission-only aggregate as if it were the ERPNext web screen.
+
+
+## Commercial Script Report filter parity — 2026-12-04
+
+The native Workspace Query Report route now recovers declarative filter definitions from the script returned by Frappe's frappe.desk.query_report.get_script when the Report document's filters child table is empty. This is required for standard ERPNext Script Reports whose filters are defined in their report JavaScript files. The mobile parser accepts only static literals (field name, label, field type, static options, required/hidden flags and dependency expressions); it does not evaluate server JavaScript, get_data, on_change, or dynamic default callbacks.
+
+The native filter renderer now:
+- supports MultiSelectList filters backed by a DocType through a searchable multi-select dialog that reads permitted records through the authenticated Frappe resource API;
+- resolves a dynamic MultiSelectList target from another filter when the report declares it through options, and supports the standard Sales/Purchase Analytics entity target selected by tree_type;
+- preserves selected values as arrays when submitting the original report filters to ERPNext;
+- renders static Select option values and labels, hides metadata-marked hidden filters, and supplies conservative calendar defaults for common from_date, to_date, report_date and posting_date fields when their JavaScript defaults cannot be executed;
+- presents the report identity, filter panel and result count in a more structured mobile layout while retaining one route per ERPNext Report link.
+
+ERPNext remains authoritative for report execution, calculations, access permissions and result data. This does not reproduce arbitrary JavaScript callbacks, dependent query constraints embedded only in get_data/get_query, saved report variants, prepared-report lifecycle, or advanced chart drill-down. Such filters must remain visible as unsupported rather than silently executing untrusted script code. Regression coverage verifies safe static extraction and confirms dynamic callbacks/default expressions are not executed.
