@@ -278,12 +278,30 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
     final rootType = row?['root_type']?.toString() ?? '';
     var isGroup = row?['is_group'] == 1 || row?['is_group'] == true;
     var saving = false;
-    final accountTypeOptions = <String>{
+    final accountTypeValues = <String>{
       for (final account in rows)
         if (account['account_type']?.toString().trim().isNotEmpty == true)
           account['account_type'].toString().trim(),
-      if (accountType.text.trim().isNotEmpty) accountType.text.trim(),
-    }.toList()..sort();
+    };
+    try {
+      final meta = await widget.api.fetchDocTypeMeta('Account');
+      final accountTypeField = (meta['fields'] as List? ?? const [])
+          .whereType<core.Map<String, dynamic>>()
+          .where((field) => field['fieldname'] == 'account_type')
+          .toList();
+      if (accountTypeField.isNotEmpty) {
+        accountTypeValues.addAll(
+          (accountTypeField.first['options']?.toString() ?? '')
+              .split('\\n')
+              .map((value) => value.trim())
+              .where((value) => value.isNotEmpty),
+        );
+      }
+    } catch (_) {
+      // Existing Account records remain a safe fallback if metadata is unavailable.
+    }
+    if (accountType.text.trim().isNotEmpty) accountTypeValues.add(accountType.text.trim());
+    final accountTypeOptions = accountTypeValues.toList()..sort();
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
