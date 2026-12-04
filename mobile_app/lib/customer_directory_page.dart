@@ -42,7 +42,7 @@ class CustomerDirectoryPage extends StatelessWidget {
             Card(child: ListTile(
               leading: const CircleAvatar(child: Icon(Icons.person_outline)),
               title: Text(customer.name),
-              subtitle: Text([customer.id, if (customer.group != null) customer.group!, if (customer.territory != null) customer.territory!].join(' • ')),
+              subtitle: Text([customer.id, if (customer.group != null) customer.group!, if (customer.territory != null) customer.territory!, if (customer.mobile != null) customer.mobile!, if (customer.currency != null) customer.currency!, if (customer.priceList != null) customer.priceList!].join(' • ')),
               trailing: IconButton(tooltip: 'تعديل ملف العميل', icon: const Icon(Icons.edit_outlined), onPressed: () => onEdit(customer)),
               onTap: () => onOpenLedger(customer),
             )),
