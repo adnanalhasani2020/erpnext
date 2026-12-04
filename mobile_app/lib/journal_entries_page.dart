@@ -454,6 +454,34 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     }
   }
 
+  List<List<dynamic>> _journalReferenceFilters(_JournalLine line) {
+    final doctype = line.referenceType;
+    final filters = <List<dynamic>>[
+      ['docstatus', '=', 1],
+    ];
+    if (doctype == 'Sales Invoice' || doctype == 'Purchase Invoice') {
+      filters.add(['outstanding_amount', '!=', 0]);
+      if (line.costCenter.text.trim().isNotEmpty) {
+        filters.add(['cost_center', 'in', ['', line.costCenter.text.trim()]]);
+      }
+      filters.add([
+        doctype == 'Sales Invoice' ? 'debit_to' : 'credit_to',
+        '=',
+        line.account.text.trim(),
+      ]);
+    } else if (doctype == 'Sales Order' || doctype == 'Purchase Order') {
+      filters.add(['per_billed', '<', 100]);
+    }
+    if (line.partyType.isNotEmpty && line.party.text.trim().isNotEmpty) {
+      if (doctype.startsWith('Sales')) {
+        filters.add(['customer', '=', line.party.text.trim()]);
+      } else if (doctype.startsWith('Purchase')) {
+        filters.add(['supplier', '=', line.party.text.trim()]);
+      }
+    }
+    return filters;
+  }
+
   Future<void> _pickJournalLineDate(_JournalLine line) async {
     final current = DateTime.tryParse(line.referenceDueDate.text) ?? DateTime.now();
     final picked = await showDatePicker(
@@ -471,6 +499,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     required String label,
     String? current,
     String? account,
+    List<List<dynamic>> additionalFilters = const [],
   }) async {
     final isMasterReference = const {
       'Cost Center', 'Project', 'Customer', 'Supplier', 'Employee',
@@ -535,6 +564,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                     filters: [
                       if (referenceHasCompany && _company != null)
                         ['company', '=', _company],
+                      ...additionalFilters,
                       if (doctype == 'Bank Account') ...[
                         ['account', '=', account ?? ''],
                         ['is_company_account', '=', 1],
@@ -813,6 +843,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                line.partyType = '';
                line.party.clear();
                 line.bankAccount.clear();
+                line.referenceName.clear();
+                line.referenceDueDate.clear();
                 final selected = _accountOptions.firstWhere(
                   (row) => row['name']?.toString() == value,
                   orElse: () => <String, dynamic>{},
@@ -852,7 +884,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 label: 'مركز التكلفة',
                 current: line.costCenter.text,
               );
-              if (selected != null && mounted) setState(() => line.costCenter.text = selected);
+              if (selected != null && mounted) setState(() {
+                 line.costCenter.text = selected;
+                 line.referenceName.clear();
+                 line.referenceDueDate.clear();
+               });
             },
             decoration: const InputDecoration(labelText: 'مركز التكلفة (اختياري)', hintText: 'ابحث واختر من مراكز الشركة', suffixIcon: Icon(Icons.search)),
           ),
@@ -964,6 +1000,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 setState(() {
                   line.partyType = value;
                   line.party.clear();
+                  line.referenceName.clear();
+                  line.referenceDueDate.clear();
                 });
               },
             ),
@@ -983,7 +1021,11 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                           : line.partyType == 'Employee' ? 'الموظف' : 'المساهم',
                       current: line.party.text,
                     );
-                    if (selected != null && mounted) setState(() => line.party.text = selected);
+                    if (selected != null && mounted) setState(() {
+                       line.party.text = selected;
+                       line.referenceName.clear();
+                       line.referenceDueDate.clear();
+                     });
                   },
                   decoration: const InputDecoration(
                     labelText: 'الطرف',
@@ -1034,6 +1076,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                       doctype: line.referenceType,
                       label: 'المستند المرجعي',
                       current: line.referenceName.text,
+                      additionalFilters: _journalReferenceFilters(line),
                     );
                     if (selected != null && mounted) setState(() => line.referenceName.text = selected);
                   },
