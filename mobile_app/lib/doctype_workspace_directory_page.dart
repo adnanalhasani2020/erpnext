@@ -181,9 +181,12 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
         // Workspace page cards and the sidebar are two parallel navigation
         // representations. Prefer the page's Card Break grouping when present;
         // use sidebar Section Breaks only for sidebar-only workspaces.
-        final links = workspaceLinks is List && workspaceLinks.isNotEmpty
-            ? List<dynamic>.from(workspaceLinks)
-            : sidebarItems is List ? List<dynamic>.from(sidebarItems) : <dynamic>[];
+        // Workspace page cards and Desk sidebar navigation are parallel
+        // sources. Keep page-card order first, then append sidebar-only links.
+        final links = <dynamic>[
+          if (workspaceLinks is List) ...workspaceLinks,
+          if (sidebarItems is List) ...sidebarItems,
+        ];
         var currentSection = 'عام';
         var hiddenCard = false;
         for (final raw in links) {
@@ -202,7 +205,7 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
           final routeOptions = _routeOptions(link['route_options']);
           if (doctype.isEmpty || !_workspaceLinkTypes.contains(linkType) ||
               (link['hidden'] == 1 || link['hidden'] == true) ||
-              !seen.add('${workspaceName}::${currentSection}::${linkType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
+              !seen.add('${workspaceName}::${linkType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
           const translatedLabels = <String, String>{
             'Credit Note': 'إشعار دائن',
             'Debit Note': 'إشعار مدين',
