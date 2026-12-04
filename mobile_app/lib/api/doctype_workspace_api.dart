@@ -81,10 +81,16 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
               break;
             }
           }
-          sidebar ??= moduleSidebars.values.whereType<core.Map<String, dynamic>>().cast<core.Map<String, dynamic>?>().firstWhere(
-            (candidate) => candidate?['module']?.toString() == workspaceModule && candidate?['items'] is List,
-            orElse: () => null,
-          );
+          if (sidebar == null) {
+            for (final candidate in moduleSidebars.values) {
+              if (candidate is core.Map<String, dynamic> &&
+                  candidate['module']?.toString() == workspaceModule &&
+                  candidate['items'] is List) {
+                sidebar = candidate;
+                break;
+              }
+            }
+          }
           if (sidebar != null) merged['sidebar_items'] = sidebar['items'];
         }
         // Older Desk payloads may provide sidebar rows directly on the page.
