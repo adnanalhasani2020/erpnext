@@ -278,7 +278,7 @@ class _PromotionalSchemesPageState extends State<PromotionalSchemesPage> {
                           DropdownMenuItem(value: 'Brand', child: Text('علامة تجارية')),
                           DropdownMenuItem(value: 'Transaction', child: Text('إجمالي المعاملة')),
                         ],
-                        onChanged: (v) { if (v != null) refresh(() { applyOn = v; if (v == 'Transaction') target.clear(); }); },
+                        onChanged: (v) { if (v != null) refresh(() { if (v != applyOn) target.clear(); applyOn = v; }); },
                       ),
                       if (applyOn != 'Transaction') TextFormField(
               controller: target,
