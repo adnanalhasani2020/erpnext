@@ -227,7 +227,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('اختيار حساب البنك أو الصندوق',
+                  Text('اختيار حساب البنك',
                     style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 8),
                   TextField(
@@ -330,7 +330,7 @@ class _FinancialReportsPageState extends State<FinancialReportsPage> {
         });
       } else if (_standardReportName == 'Bank Reconciliation Statement') {
         if (_reportAccountController.text.trim().isEmpty) {
-          throw const FormatException('اختر حساب البنك أو الصندوق لتشغيل كشف التسوية البنكية.');
+          throw const FormatException('اختر حساب البنك لتشغيل كشف التسوية البنكية.');
         }
         filters.addAll({
           'account': _reportAccountController.text.trim(),
