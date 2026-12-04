@@ -603,8 +603,9 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
   /// Only stored static filter tuples are accepted; no server JavaScript runs
   /// in Flutter.
   Future<List<core.Map<String, dynamic>>> fetchWorkspaceQuickListRows(
-    core.Map<String, dynamic> quickList,
-  ) async {
+    core.Map<String, dynamic> quickList, {
+    String search = '',
+  }) async {
     final doctype = quickList['document_type']?.toString().trim() ?? '';
     if (doctype.isEmpty) throw const FormatException('نوع مستند القائمة السريعة غير محدد.');
     final meta = await fetchDocTypeMeta(doctype);
@@ -647,6 +648,8 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
       doctype: doctype,
       fields: fields.toSet().toList(),
       filters: filters,
+      search: search,
+      searchFields: fields.where((field) => field != 'modified').toList(growable: false),
       start: 0,
       orderBy: 'creation desc',
     );
