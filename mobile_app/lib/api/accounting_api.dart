@@ -667,19 +667,31 @@ mixin AccountingApiMixin on _FrappeApiCore {
           'exchange_rate': raw['exchange_rate'] ?? 1,
           'cost_center': raw['cost_center'] ?? '',
           'project': raw['project'] ?? '',
+          'bank_account': raw['bank_account'] ?? '',
+          'reference_due_date': raw['reference_due_date'] ?? '',
+          'user_remark': raw['user_remark'] ?? '',
           'party_type': raw['party_type'] ?? '',
           'party': raw['party'] ?? '',
           'reference_type': raw['reference_type'] ?? '',
           'reference_name': raw['reference_name'] ?? '',
           'against_voucher_type': raw['against_voucher_type'] ?? '',
           'against_voucher': raw['against_voucher'] ?? '',
-          'is_advance': raw['is_advance'],
+          'is_advance': raw['is_advance'] ?? 'No',
         });
       }
       return saveJournalEntryDraft(
         company: normalizedCompany,
         postingDate: postingDate.trim(),
         remark: reversalRemark,
+        voucherType: original['voucher_type']?.toString() ?? 'Journal Entry',
+        chequeNo: original['cheque_no']?.toString() ?? '',
+        chequeDate: original['cheque_date']?.toString() ?? '',
+        billNo: original['bill_no']?.toString() ?? '',
+        billDate: original['bill_date']?.toString() ?? '',
+        dueDate: original['due_date']?.toString() ?? '',
+        isOpening: original['is_opening']?.toString() ?? 'No',
+        modeOfPayment: original['mode_of_payment']?.toString() ?? '',
+        payToReceivedFrom: original['pay_to_recd_from']?.toString() ?? '',
         accounts: reversedLines,
       );
     }
