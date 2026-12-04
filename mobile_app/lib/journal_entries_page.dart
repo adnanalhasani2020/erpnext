@@ -391,6 +391,19 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     finally { if (mounted) setState(() => _saving = false); }
   }
 
+  void _openJournalEntryDetails(core.Map<String, dynamic> row) {
+    final name = row['name']?.toString().trim() ?? '';
+    if (name.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => WorkspaceNativeDestinationPage(
+        api: widget.api,
+        title: 'القيد • $name',
+        linkType: 'DocTypeDocument',
+        target: 'Journal Entry|$name',
+      ),
+    ));
+  }
+
   Future<void> _submit(core.Map<String, dynamic> row) async {
     if (_submitting) return;
     final name = row['name']?.toString() ?? '';
@@ -1225,16 +1238,21 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             ? null
             : row['docstatus'] == 0
                 ? () => _edit(row)
-                : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => WorkspaceNativeDestinationPage(
-                      api: widget.api,
-                      title: 'القيد • ${row['name']?.toString() ?? ''}',
-                      linkType: 'DocTypeDocument',
-                      target: 'Journal Entry|${row['name']?.toString() ?? ''}',
-                    ),
-                  )),
+                : () => _openJournalEntryDetails(row),
         trailing: row['docstatus'] == 0
-          ? IconButton(tooltip: 'ترحيل', onPressed: _submitting ? null : () => _submit(row), icon: const Icon(Icons.publish))
+          ? Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                tooltip: 'التفاصيل والحقول المتقدمة',
+                onPressed: _loading || _loadingMore || _saving || _submitting
+                    ? null : () => _openJournalEntryDetails(row),
+                icon: const Icon(Icons.open_in_new),
+              ),
+              IconButton(
+                tooltip: 'ترحيل',
+                onPressed: _submitting ? null : () => _submit(row),
+                icon: const Icon(Icons.publish),
+              ),
+            ])
           : row['docstatus'] == 1
               ? Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(tooltip: 'إنشاء قيد عكسي', onPressed: _submitting ? null : () => _reverse(row), icon: const Icon(Icons.swap_horiz)),
