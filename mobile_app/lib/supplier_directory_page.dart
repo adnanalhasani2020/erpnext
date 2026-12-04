@@ -42,7 +42,7 @@ class SupplierDirectoryPage extends StatelessWidget {
             Card(child: ListTile(
               leading: const CircleAvatar(child: Icon(Icons.local_shipping_outlined)),
               title: Text(supplier.name),
-              subtitle: Text([supplier.id, if (supplier.group != null) supplier.group!, if (supplier.type != null) supplier.type!].join(' • ')),
+              subtitle: Text([supplier.id, if (supplier.group != null) supplier.group!, if (supplier.type != null) supplier.type!, if (supplier.country != null) supplier.country!, if (supplier.mobile != null) supplier.mobile!].join(' • ')),
               trailing: const Icon(Icons.receipt_long_outlined),
               onTap: () => onOpenLedger(supplier),
             )),
