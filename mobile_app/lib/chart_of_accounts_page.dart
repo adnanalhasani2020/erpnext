@@ -868,7 +868,8 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
         subtitle: Text(error!),
         trailing: IconButton(onPressed: loading ? null : () => load(), icon: const Icon(Icons.refresh)),
       ),
-      if (_balanceError != null)
+      if (_loadingBalances) const LinearProgressIndicator(),
+       if (_balanceError != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           child: Card(
