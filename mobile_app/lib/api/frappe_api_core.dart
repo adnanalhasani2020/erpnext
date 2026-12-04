@@ -788,11 +788,20 @@ abstract class _FrappeApiCore {
 
   bool _guestMode = false;
 
+  // Runtime-only Frappe token authorization. Never persisted or logged.
+  String? _authorizationHeader;
+
   String get baseUrl => _baseUrl;
 
-  Map<String, String> get imageRequestHeaders => _cookies.isEmpty
-        ? const <String, String>{}
-        : <String, String>{'Cookie': _cookies.entries.map((e) => '${e.key}=${e.value}').join('; ')};
+  Map<String, String> get imageRequestHeaders {
+      final headers = <String, String>{};
+      if (_cookies.isNotEmpty) {
+        headers['Cookie'] = _cookies.entries.map((e) => '${e.key}=${e.value}').join('; ');
+      }
+      final authorization = _authorizationHeader;
+      if (authorization != null) headers[HttpHeaders.authorizationHeader] = authorization;
+      return headers;
+    }
 
   Map<String, String> imageRequestHeadersFor(String imageUrl) {
       final base = Uri.tryParse(_baseUrl);
@@ -811,6 +820,7 @@ abstract class _FrappeApiCore {
   void enableGuestMode() {
       _sessionGeneration++;
       _cookies.clear();
+      _authorizationHeader = null;
       _guestMode = true;
     }
 
@@ -826,6 +836,7 @@ abstract class _FrappeApiCore {
       }
       if (_baseUrl != normalized) {
         _cookies.clear();
+        _authorizationHeader = null;
         _sessionGeneration++;
       }
       _baseUrl = normalized;
@@ -835,6 +846,7 @@ abstract class _FrappeApiCore {
       _guestMode = false;
       _sessionGeneration++;
       _cookies.clear();
+      _authorizationHeader = null;
       final generation = _sessionGeneration;
       if (username.trim().isEmpty || password.isEmpty) {
         throw const FormatException('أدخل اسم المستخدم وكلمة المرور.');
@@ -866,6 +878,24 @@ abstract class _FrappeApiCore {
         return await currentUser();
       } catch (_) {
         // Do not leave a cookie jar that failed Frappe's authenticated-user check.
+        _cookies.clear();
+        rethrow;
+      }
+    }
+
+  Future<String> loginWithApiToken(String apiKey, String apiSecret) async {
+      _guestMode = false;
+      _sessionGeneration++;
+      _cookies.clear();
+      _authorizationHeader = null;
+      if (apiKey.trim().isEmpty || apiSecret.isEmpty || apiKey.contains(':')) {
+        throw const FormatException('أدخل API Key وAPI Secret صالحين.');
+      }
+      _authorizationHeader = 'token ${apiKey.trim()}:$apiSecret';
+      try {
+        return await currentUser();
+      } catch (_) {
+        _authorizationHeader = null;
         _cookies.clear();
         rethrow;
       }
@@ -961,8 +991,8 @@ abstract class _FrappeApiCore {
     }
 
   Future<String> currentUser() async {
-      if (_cookies['sid']?.isNotEmpty != true) {
-        throw Exception('لا توجد جلسة دخول صالحة للتحقق من المستخدم. أعد تسجيل الدخول.');
+      if (_cookies['sid']?.isNotEmpty != true && _authorizationHeader == null) {
+        throw Exception('لا توجد جلسة دخول أو مصادقة API صالحة للتحقق من المستخدم. أعد تسجيل الدخول.');
       }
       final response = await _send('GET', '/api/method/frappe.auth.get_logged_user');
       final data = _decode(response.body);
@@ -985,6 +1015,7 @@ abstract class _FrappeApiCore {
         } catch (_) {}
       }
       _cookies.clear();
+      _authorizationHeader = null;
     }
 
   Future<_ApiResponse> _send(String method, String path) =>
@@ -1002,6 +1033,8 @@ abstract class _FrappeApiCore {
       // Frappe API endpoints should return their response directly; surface redirects
       // to the caller as non-success HTTP statuses instead.
       request.followRedirects = false;
+      final authorization = _authorizationHeader;
+      if (authorization != null) request.headers.set(HttpHeaders.authorizationHeader, authorization);
       if (_cookies.isNotEmpty) {
         request.headers.set(
           HttpHeaders.cookieHeader,
@@ -1029,6 +1062,8 @@ abstract class _FrappeApiCore {
       final request = await _client.openUrl(method, Uri.parse('$_baseUrl$path'));
       request.followRedirects = false;
       request.headers.contentType = ContentType.json;
+      final authorization = _authorizationHeader;
+      if (authorization != null) request.headers.set(HttpHeaders.authorizationHeader, authorization);
       if (_cookies.isNotEmpty) {
         request.headers.set(HttpHeaders.cookieHeader, _cookies.entries.map((entry) => '${entry.key}=${entry.value}').join('; '));
         final csrfToken = _cookies['csrf_token'];

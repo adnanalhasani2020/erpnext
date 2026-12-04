@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key, required this.formKey, required this.urlController, required this.userController, required this.passwordController, required this.busy, required this.showPassword, required this.error, required this.onLogin, required this.onContinueAsGuest, required this.onTogglePassword});
+  const LoginPage({super.key, required this.formKey, required this.urlController, required this.userController, required this.passwordController, required this.apiKeyController, required this.apiSecretController, required this.apiTokenMode, required this.onToggleAuthMode, required this.busy, required this.showPassword, required this.error, required this.onLogin, required this.onContinueAsGuest, required this.onTogglePassword});
 
   final GlobalKey<FormState> formKey;
   final TextEditingController urlController;
   final TextEditingController userController;
   final TextEditingController passwordController;
+  final TextEditingController apiKeyController;
+  final TextEditingController apiSecretController;
+  final bool apiTokenMode;
+  final VoidCallback onToggleAuthMode;
   final bool busy;
   final bool showPassword;
   final String? error;
@@ -41,7 +45,7 @@ class LoginPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'سجّل الدخول لبيانات شركتك، أو ادخل كضيف لاستكشاف التطبيق دون خادم أو حساب.',
+                  'سجّل الدخول لبيانات شركتك باستخدام كلمة المرور أو مفاتيح API، أو ادخل كضيف للعرض المحلي.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
@@ -65,7 +69,7 @@ class LoginPage extends StatelessWidget {
                       : null,
                 ),
                 const SizedBox(height: 14),
-                TextFormField(
+                if (!apiTokenMode) TextFormField(
                   controller: userController,
                   enabled: !busy,
                   textDirection: TextDirection.ltr,
@@ -81,8 +85,8 @@ class LoginPage extends StatelessWidget {
                       ? 'أدخل اسم المستخدم أو البريد الإلكتروني.'
                       : null,
                 ),
-                const SizedBox(height: 14),
-                TextFormField(
+                if (!apiTokenMode) const SizedBox(height: 14),
+                if (!apiTokenMode) TextFormField(
                   controller: passwordController,
                   enabled: !busy,
                   obscureText: !showPassword,
@@ -100,6 +104,49 @@ class LoginPage extends StatelessWidget {
                       ? 'أدخل كلمة المرور.'
                       : null,
                   onFieldSubmitted: (_) { if (!busy) onLogin(); },
+                ),
+                if (apiTokenMode) ...[
+                  TextFormField(
+                    controller: apiKeyController,
+                    enabled: !busy,
+                    textDirection: TextDirection.ltr,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      labelText: 'API Key',
+                      prefixIcon: Icon(Icons.key_outlined),
+                    ),
+                    validator: (value) => apiTokenMode && (value ?? '').trim().isEmpty
+                        ? 'أدخل API Key.' : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: apiSecretController,
+                    enabled: !busy,
+                    obscureText: true,
+                    textDirection: TextDirection.ltr,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      labelText: 'API Secret',
+                      prefixIcon: Icon(Icons.lock_outline),
+                    ),
+                    validator: (value) => apiTokenMode && (value ?? '').isEmpty
+                        ? 'أدخل API Secret.' : null,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'تُستخدم المفاتيح في الذاكرة أثناء الجلسة فقط، ولا تُحفظ في التطبيق أو GitHub. استخدم HTTPS ومفتاح مستخدم محدود الصلاحيات.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: busy ? null : onToggleAuthMode,
+                    icon: const Icon(Icons.swap_horiz),
+                    label: Text(apiTokenMode ? 'العودة إلى كلمة المرور' : 'تسجيل الدخول بمفاتيح API'),
+                  ),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 14),
@@ -147,7 +194,7 @@ class LoginPage extends StatelessWidget {
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'تُرسل بيانات الدخول إلى خادمك مباشرة. لا يحفظ التطبيق كلمة المرور أو ملفات الجلسة على الجهاز؛ تنتهي الجلسة عند تسجيل الخروج أو إغلاق التطبيق.',
+                            'تُرسل بيانات الدخول إلى خادمك مباشرة. لا يحفظ التطبيق كلمة المرور أو مفاتيح API على الجهاز؛ تنتهي المصادقة عند تسجيل الخروج أو إغلاق التطبيق.',
                             style: TextStyle(fontSize: 12),
                           ),
                         ),

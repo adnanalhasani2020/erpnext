@@ -78,6 +78,9 @@ class _MobileHomePageState extends State<MobileHomePage> {
   final _urlController = TextEditingController();
   final _userController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _apiKeyController = TextEditingController();
+  final _apiSecretController = TextEditingController();
+  bool _apiTokenMode = false;
   final _loginFormKey = GlobalKey<FormState>();
   bool _showPassword = false;
   bool _isGuest = false;
@@ -138,6 +141,8 @@ class _MobileHomePageState extends State<MobileHomePage> {
     _urlController.dispose();
     _userController.dispose();
     _passwordController.dispose();
+    _apiKeyController.dispose();
+    _apiSecretController.dispose();
     _itemSearchController.dispose();
     _stockSearchController.dispose();
     _warehouseSearchController.dispose();
@@ -158,12 +163,16 @@ class _MobileHomePageState extends State<MobileHomePage> {
     setState(() { _busy = true; _error = null; });
     try {
       _api.configure(_urlController.text.trim());
-      final user = await _api.login(_userController.text, _passwordController.text);
+      final user = _apiTokenMode
+          ? await _api.loginWithApiToken(_apiKeyController.text, _apiSecretController.text)
+          : await _api.login(_userController.text, _passwordController.text);
       if (!mounted || attempt != _loginAttempt) return;
       setState(() {
         _user = user;
         _isGuest = false;
         _passwordController.clear();
+        _apiKeyController.clear();
+        _apiSecretController.clear();
         _companiesLoading = true;
         _companyError = null;
       });
@@ -838,6 +847,10 @@ class _MobileHomePageState extends State<MobileHomePage> {
             urlController: _urlController,
             userController: _userController,
             passwordController: _passwordController,
+            apiKeyController: _apiKeyController,
+            apiSecretController: _apiSecretController,
+            apiTokenMode: _apiTokenMode,
+            onToggleAuthMode: () => setState(() => _apiTokenMode = !_apiTokenMode),
             busy: _busy,
             showPassword: _showPassword,
             error: _error,
