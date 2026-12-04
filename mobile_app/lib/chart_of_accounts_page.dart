@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:core';
 import 'dart:core' as core;
 import 'package:flutter/material.dart';
@@ -72,8 +73,8 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
         offset = rows.length;
         hasMore = page.length == 200;
       });
-      if (!more && _balancesCompany != company) {
-        await _loadAccountBalances(company!);
+      if (!more && _balancesCompany != company && !_loadingBalances) {
+        unawaited(_loadAccountBalances(company!));
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
