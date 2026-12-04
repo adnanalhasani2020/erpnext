@@ -116,8 +116,8 @@ void main() {
       request.response.headers.contentType = ContentType.json;
       final reportName = request.uri.queryParameters['report_name'] ?? '';
       final script = reportName.startsWith('Sales')
-          ? 'frappe.query_reports["Sales Invoice Trends"] = $.extend({}, erpnext.sales_trends_filters);'
-          : 'frappe.query_reports["Purchase Invoice Trends"] = $.extend({}, erpnext.purchase_trends_filters);';
+          ? 'frappe.query_reports["Sales Invoice Trends"] = \$.extend({}, erpnext.sales_trends_filters);'
+          : 'frappe.query_reports["Purchase Invoice Trends"] = \$.extend({}, erpnext.purchase_trends_filters);';
       request.response.write(jsonEncode({'message': {'filters': [], 'script': script}}));
       await request.response.close();
     });
