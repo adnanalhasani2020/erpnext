@@ -24,7 +24,7 @@ class ReportFilterParser {
       }
       if (char == '/' && next == '/') { lineComment = true; i++; continue; }
       if (char == '/' && next == '*') { blockComment = true; i++; continue; }
-      if (char == "'" || char == '"') { quote = char; continue; }
+      if (char == "'" || char == '"' || char == '`') { quote = char; continue; }
       if (char == '(') round++;
       if (char == ')' && round > 0) round--;
       if (char == '[') square++;
@@ -62,7 +62,7 @@ class ReportFilterParser {
       }
       if (char == '/' && next == '/') { lineComment = true; i++; continue; }
       if (char == '/' && next == '*') { blockComment = true; i++; continue; }
-      if (char == "'" || char == '"') { quote = char; continue; }
+      if (char == "'" || char == '"' || char == '`') { quote = char; continue; }
       if (char == left) depth++;
       if (char == right) {
         depth--;
@@ -97,7 +97,7 @@ class ReportFilterParser {
         if (char == quote) quote = null;
         continue;
       }
-      if (char == "'" || char == '"') { quote = char; continue; }
+      if (char == "'" || char == '"' || char == '`') { quote = char; continue; }
       if (char == '(') round++;
       if (char == ')' && round > 0) round--;
       if (char == '[') square++;
