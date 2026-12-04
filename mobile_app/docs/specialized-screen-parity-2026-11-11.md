@@ -183,6 +183,12 @@ No manual tests were run for this follow-up. The repository's GitHub Actions che
 - The standalone Pricing Rule route no longer loads or requires Item Price lists. It fetches Pricing Rules independently, hides the Item Price list selector, and permits the ERPNext Pricing Rule's optional `for_price_list` to remain empty. The combined pricing overview still loads the list when opened without a focused Workspace DocType.
 
 
+## Native report result and chart parity — 2026-12-04
+
+The existing native Query Report page now supports case-insensitive search across returned report columns and ascending/descending sorting on each column. These are presentation-only operations over the permission-checked ERPNext result: source filters and rows are not modified, and CSV/Excel/PDF exports continue to include the full result rather than only the visible search subset. Native Percentage chart responses are rendered as proportional bars per series with both source values and percentages. A widget regression test covers report filter submission, Percentage chart rendering, result search and column sorting.
+
+Remaining report limitations are explicit: arbitrary server JavaScript/client scripts are not executed in Flutter; saved report variants and advanced chart drill-down interactions are not yet implemented. No custom totals or locally reconstructed financial report data is substituted for ERPNext Query Report results.
+
 ## Native report chart follow-up — 2026-11-12
 
 Workspace Query Report results now retain the chart object returned by ERPNext and render supported Bar, Line, Pie and Donut charts with native Flutter CustomPainter widgets. Report columns, rows and summary values remain sourced from the same permission-checked query-report response. Unsupported report chart types show an explicit unsupported state; the app does not execute report JavaScript or calculate chart data locally.
