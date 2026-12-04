@@ -356,8 +356,9 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                       onChanged: (v) {
                         if (v != null) {
                           setDialogState(() {
+                            if (v != applyOn) itemCode.clear();
                             applyOn = v;
-                            if (v == 'Transaction') { itemCode.clear(); minQty.clear(); }
+                            if (v == 'Transaction') minQty.clear();
                           });
                         }
                       },
@@ -538,8 +539,8 @@ class _SalesPricingPageState extends State<SalesPricingPage> {
                       onChanged: (v) {
                         if (v != null) {
                           setDialogState(() {
+                            if (v != applicableFor) target.clear();
                             applicableFor = v;
-                            if (v.isEmpty) target.clear();
                           });
                         }
                       },
