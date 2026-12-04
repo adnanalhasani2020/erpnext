@@ -331,4 +331,51 @@ void main() {
     }
   });
 
+
+  testWidgets('Accounts Receivable opens its ERPNext metadata filters with company preselected', (tester) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var requestedReport = '';
+    server.listen((request) async {
+      request.response.headers.contentType = ContentType.json;
+      if (request.uri.path.endsWith('/frappe.desk.query_report.get_script')) {
+        requestedReport = request.uri.queryParameters['report_name'] ?? '';
+        request.response.write(jsonEncode({'message': {
+          'filters': [
+            {'fieldname': 'company', 'label': 'الشركة', 'fieldtype': 'Link', 'options': 'Company'},
+            {'fieldname': 'party_type', 'label': 'نوع الطرف', 'fieldtype': 'Select', 'options': 'Customer\nSupplier'},
+            {'fieldname': 'report_date', 'label': 'تاريخ التقرير', 'fieldtype': 'Date'},
+          ],
+        }}));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+        request.response.write(jsonEncode({'message': 'Unexpected request: \${request.uri}'}));
+      }
+      await request.response.close();
+    });
+    final api = FrappeApi()..configure('http://127.0.0.1:\${server.port}');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        home: Material(
+          child: FinancialReportsPage(
+            api: api,
+            companies: const [ErpCompany(name: 'Company A', defaultCurrency: 'YER')],
+            initialReportName: 'Accounts Receivable',
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('فتح التقرير وفلاتره'));
+      await tester.pumpAndSettle();
+
+      expect(requestedReport, 'Accounts Receivable');
+      expect(find.text('معايير التقرير'), findsOneWidget);
+      expect(find.text('الشركة'), findsOneWidget);
+      expect(find.text('نوع الطرف'), findsOneWidget);
+      expect(find.text('Company A'), findsOneWidget);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+    }
+  });
+
 }
