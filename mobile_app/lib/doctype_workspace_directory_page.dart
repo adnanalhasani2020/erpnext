@@ -150,7 +150,7 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
           final supported = _workspaceLinkTypes.contains(linkType);
           final routeOptions = _routeOptions(workspace['route_options']);
           if (supported && target.isNotEmpty &&
-              seen.add('${workspaceName}::اختصارات::${linkType}::${target}::${jsonEncode(routeOptions)}')) {
+              seen.add('${workspaceName}::${linkType}::${target}::${jsonEncode(routeOptions)}')) {
             definitions.add(ErpDocTypeDefinition(
               workspaceLabel,
               workspace['title']?.toString() ?? workspace['label']?.toString() ?? target,
@@ -175,7 +175,7 @@ class _ErpDocTypeDirectoryPageState extends State<ErpDocTypeDirectoryPage> {
                 (shortcut['hidden'] == 1 || shortcut['hidden'] == true)) continue;
             final doctype = shortcut['link_to']?.toString().trim() ?? '';
             final routeOptions = _routeOptions(shortcut['route_options']);
-            if (doctype.isEmpty || !seen.add('${workspaceName}::اختصارات::${shortcutType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
+            if (doctype.isEmpty || !seen.add('${workspaceName}::${shortcutType}::${doctype}::${jsonEncode(routeOptions)}')) continue;
             final label = shortcut['label']?.toString().trim() ?? '';
             definitions.add(ErpDocTypeDefinition(
               workspaceLabel,
