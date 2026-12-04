@@ -374,6 +374,7 @@ mixin AccountingApiMixin on _FrappeApiCore {
           if (bankResponse.statusCode < 200 || bankResponse.statusCode >= 300 ||
               bankDoc is! core.Map<String, dynamic> || bankDoc['name'] != bankAccount ||
               bankDoc['company'] != normalizedCompany ||
+              bankDoc['account'] != account ||
               bankDoc['is_company_account'] != 1 && bankDoc['is_company_account'] != true ||
               bankDoc['disabled'] == 1 || bankDoc['disabled'] == true) {
             throw FormatException('حساب البنك $bankAccount غير صالح أو لا يتبع الشركة المحددة.');
