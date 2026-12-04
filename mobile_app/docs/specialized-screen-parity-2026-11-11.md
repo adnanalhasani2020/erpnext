@@ -237,3 +237,6 @@ ERPNext remains authoritative for report execution, calculations, access permiss
 
 
 Stock Balance is a special case: its report script delegates the filter definition to ERPNext's shared get_stock_balance_report_settings helper, so get_script does not return an inline filters array. The mobile API now provides a narrow declarative metadata fallback for that exact standard helper, including its date, company, item, warehouse, valuation, UOM and stock-display filters. Warehouse, Cost Center and Account link selectors preserve the company scope; Stock Balance item selection additionally preserves its stock-item and selected item-group constraints. No helper code is executed.
+
+
+The static filter parser is isolated in api/report_filter_parser.dart and imported by the existing Frappe API library. Common commercial report names and filter labels also receive Arabic display labels in the native report screen; the underlying report name, fieldname and submitted values remain unchanged for ERPNext.
