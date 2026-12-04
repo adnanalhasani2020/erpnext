@@ -101,4 +101,66 @@ void main() {
       await serverTask;
     }
   });
+  test('fetchWorkspaceQuickListRows applies interactive search with the saved Workspace filters', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final requestedSearch = <String>[];
+    final serverTask = () async {
+      await for (final request in server) {
+        request.response.headers.contentType = ContentType.json;
+        if (request.uri.path == '/api/method/frappe.desk.form.load.getdoctype') {
+          request.response.write(jsonEncode({
+            'message': {
+              'docs': [{
+                'doctype': 'DocType',
+                'name': 'Sales Order',
+                'title_field': 'customer_name',
+                'fields': [
+                  {'fieldname': 'customer_name', 'fieldtype': 'Link', 'options': 'Customer'},
+                  {'fieldname': 'status', 'fieldtype': 'Select'},
+                ],
+              }],
+            },
+          }));
+        } else if (request.uri.path == '/api/resource/Sales Order') {
+          final rawOrFilters = request.uri.queryParameters['or_filters'];
+          if (rawOrFilters != null) requestedSearch.add(rawOrFilters);
+          request.response.write(jsonEncode({
+            'data': [{
+              'name': 'SO-0001',
+              'customer_name': 'Acme Trading',
+              'status': 'To Deliver',
+              'modified': '2026-12-04 10:00:00',
+            }],
+          }));
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+          request.response.write(jsonEncode({'message': 'Not found'}));
+        }
+        await request.response.close();
+      }
+    }();
+
+    final api = FrappeApi()..configure('http://127.0.0.1:${server.port}');
+    try {
+      final rows = await api.fetchWorkspaceQuickListRows({
+        'document_type': 'Sales Order',
+        'label': 'الطلبات',
+        'quick_list_filter': jsonEncode([
+          ['Sales Order', 'status', '=', 'To Deliver'],
+        ]),
+      }, search: 'Acme');
+      expect(rows, hasLength(1));
+      expect(rows.single['name'], 'SO-0001');
+      expect(rows.single['_mobile_title'], 'Acme Trading');
+      expect(requestedSearch, hasLength(1));
+      final searchFilters = jsonDecode(requestedSearch.single) as List;
+      expect(searchFilters, contains(['name', 'like', '%Acme%']));
+      expect(searchFilters, contains(['customer_name', 'like', '%Acme%']));
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
 }
