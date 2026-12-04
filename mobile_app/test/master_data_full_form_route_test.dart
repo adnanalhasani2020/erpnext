@@ -40,7 +40,7 @@ void main() {
                     'fieldname': 'valuation_method',
                     'label': 'طريقة التقييم',
                     'fieldtype': 'Select',
-                    'options': 'FIFO\\nMoving Average',
+                    'options': 'FIFO\nMoving Average',
                   },
                 ],
               },
