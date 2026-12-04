@@ -99,6 +99,10 @@ class FrappeApi extends _FrappeApiCore with MasterDataApiMixin, InventoryApiMixi
       'Currency': ['name', 'currency_name', 'symbol', 'enabled'],
       'Country': ['name'],
       'Employee': ['name', 'employee_name', 'status', 'company'],
+      'Brand': ['name'],
+      'Manufacturer': ['name', 'manufacturer_name'],
+      'BOM': ['name', 'item', 'is_active', 'is_default'],
+      'Quality Inspection Template': ['name', 'item_code', 'quality_inspection_template_name'],
     };
 
   static const core.Map<String, Set<String>> _masterDataWritableFields = {
