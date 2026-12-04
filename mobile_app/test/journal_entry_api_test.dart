@@ -47,6 +47,7 @@ void main() {
   test('creates a balanced multi-currency Journal Entry using base-currency totals', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     core.Map<String, dynamic>? submittedPayload;
+    var submittedCount = 0;
     server.listen((request) async {
       request.response.headers.contentType = ContentType.json;
       final segments = request.uri.pathSegments;
@@ -69,11 +70,12 @@ void main() {
         }}));
       } else if (segments.contains('Customer')) {
         request.response.write(jsonEncode({'data': {
-          'doctype': 'Customer', 'name': 'CUST-001',
+          'doctype': 'Customer', 'name': segments.last,
         }}));
       } else if (segments.contains('Sales Invoice')) {
         request.response.write(jsonEncode({'data': {
           'doctype': 'Sales Invoice', 'name': 'SINV-001', 'company': 'Company A',
+          'customer': 'CUST-001',
         }}));
       } else if (segments.contains('Account')) {
         final account = segments.last;
@@ -87,6 +89,7 @@ void main() {
           'account_currency': account == 'Foreign Receivable - AC' ? 'EUR' : 'USD',
         }}));
       } else if (request.method == 'POST' && segments.contains('Journal Entry')) {
+        submittedCount++;
         submittedPayload = jsonDecode(await utf8.decoder.bind(request).join()) as core.Map<String, dynamic>;
         request.response.write(jsonEncode({'data': {
           'doctype': 'Journal Entry',
@@ -152,6 +155,29 @@ void main() {
       expect(rows[0]['user_remark'], 'Line note');
       expect(rows[1]['account_currency'], 'USD');
       expect(rows[1]['credit'], 25);
+
+      await expectLater(
+        client.saveJournalEntryDraft(
+          company: 'Company A',
+          postingDate: '2026-11-09',
+          remark: 'Mismatched party reference',
+          accounts: const [
+            {
+              'account': 'Foreign Receivable - AC',
+              'debit': 10,
+              'credit': 0,
+              'exchange_rate': 2.5,
+              'party_type': 'Customer',
+              'party': 'CUST-OTHER',
+              'reference_type': 'Sales Invoice',
+              'reference_name': 'SINV-001',
+            },
+            {'account': 'Local Bank - AC', 'debit': 0, 'credit': 25, 'exchange_rate': 1},
+          ],
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(submittedCount, 1);
     } finally {
       client.dispose();
       await server.close(force: true);
