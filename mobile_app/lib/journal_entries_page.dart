@@ -243,6 +243,10 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             exchangeRate: (item['exchange_rate'] ?? '1').toString(),
             costCenter: item['cost_center']?.toString() ?? '',
             project: item['project']?.toString() ?? '',
+            bankAccount: item['bank_account']?.toString() ?? '',
+            referenceDueDate: item['reference_due_date']?.toString() ?? '',
+            isAdvance: item['is_advance']?.toString() ?? 'No',
+            userRemark: item['user_remark']?.toString() ?? '',
             partyType: item['party_type']?.toString() ?? '',
             party: item['party']?.toString() ?? '',
             referenceType: item['reference_type']?.toString() ?? '',
@@ -268,7 +272,12 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
         name: _editing, company: _company!, postingDate: _date.text.trim(),
         remark: _remark.text, accounts: _lines.map((e) => {
           'account': e.account.text, 'debit': _amount(e.debit.text), 'credit': _amount(e.credit.text),
-          'cost_center': e.costCenter.text, 'project': e.project.text, 'exchange_rate': _amount(e.exchangeRate.text),
+          'cost_center': e.costCenter.text, 'project': e.project.text,
+          'bank_account': e.bankAccount.text,
+          'reference_due_date': e.referenceDueDate.text,
+          'is_advance': e.isAdvance,
+          'user_remark': e.userRemark.text,
+          'exchange_rate': _amount(e.exchangeRate.text),
           'party_type': e.partyType, 'party': e.party.text,
           'reference_type': e.referenceType, 'reference_name': e.referenceName.text,
         }).toList(),
@@ -357,6 +366,18 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     }
   }
 
+  Future<void> _pickJournalLineDate(_JournalLine line) async {
+    final current = DateTime.tryParse(line.referenceDueDate.text) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => line.referenceDueDate.text = _postingDateString(picked));
+  }
+
   Future<String?> _chooseJournalReference({
     required String doctype,
     required String label,
@@ -401,12 +422,23 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                   )
                 : await widget.api.fetchDocTypeRows(
                     doctype: doctype,
-                    fields: referenceHasCompany ? const ['name', 'company'] : const ['name'],
+                    fields: doctype == 'Bank Account'
+                        ? const ['name', 'company', 'is_company_account', 'disabled', 'account_name', 'bank']
+                        : referenceHasCompany
+                            ? const ['name', 'company', 'disabled', 'is_group', 'status']
+                            : const ['name', 'disabled', 'is_group', 'status'],
                     search: query.text,
-                    searchFields: const ['name'],
-                    filters: !referenceHasCompany || _company == null
-                        ? const []
-                        : [['company', '=', _company]],
+                    searchFields: doctype == 'Bank Account'
+                        ? const ['name', 'account_name', 'bank']
+                        : const ['name'],
+                    filters: [
+                      if (referenceHasCompany && _company != null)
+                        ['company', '=', _company],
+                      if (doctype == 'Bank Account') ...[
+                        ['is_company_account', '=', 1],
+                        ['disabled', '=', 0],
+                      ],
+                    ],
                     start: more ? offset : 0,
                   );
             if (!sheetContext.mounted) return;
@@ -415,7 +447,9 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 (row['company'] == null || row['company']?.toString() == _company) &&
                 row['disabled'] != 1 && row['disabled'] != true &&
                 (doctype != 'Cost Center' || (row['is_group'] != 1 && row['is_group'] != true)) &&
-                (doctype != 'Employee' || row['status'] == null || row['status'] == 'Active')
+                (doctype != 'Employee' || row['status'] == null || row['status'] == 'Active') &&
+                (doctype != 'Bank Account' ||
+                    (row['is_company_account'] == 1 || row['is_company_account'] == true))
               ).toList(growable: false);
               if (more) {
                 final known = results.map((row) => row['name']).toSet();
@@ -649,6 +683,59 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
               ].join(' • '),
             ),
             children: [
+            TextFormField(
+              key: ValueKey('journal-bank-account-$i-\${line.bankAccount.text}'),
+              controller: line.bankAccount,
+              readOnly: true,
+              enabled: !_saving && !_submitting,
+              onTap: _saving || _submitting ? null : () async {
+                final selected = await _chooseJournalReference(
+                  doctype: 'Bank Account',
+                  label: 'حساب البنك',
+                  current: line.bankAccount.text,
+                );
+                if (selected != null && mounted) setState(() => line.bankAccount.text = selected);
+              },
+              decoration: const InputDecoration(
+                labelText: 'حساب البنك (اختياري)',
+                hintText: 'اختر حساب بنك الشركة',
+                suffixIcon: Icon(Icons.search),
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              key: ValueKey('journal-is-advance-$i-\${line.isAdvance}'),
+              initialValue: line.isAdvance,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'هل هذا السطر سلفة؟'),
+              items: const [
+                DropdownMenuItem(value: 'No', child: Text('لا')),
+                DropdownMenuItem(value: 'Yes', child: Text('نعم')),
+              ],
+              onChanged: _saving || _submitting ? null : (value) {
+                if (value != null) setState(() => line.isAdvance = value);
+              },
+            ),
+            TextFormField(
+              key: ValueKey('journal-reference-due-date-$i-\${line.referenceDueDate.text}'),
+              controller: line.referenceDueDate,
+              readOnly: true,
+              enabled: !_saving && !_submitting && line.referenceType.isNotEmpty,
+              onTap: _saving || _submitting || line.referenceType.isEmpty
+                  ? null : () => _pickJournalLineDate(line),
+              decoration: const InputDecoration(
+                labelText: 'تاريخ استحقاق المرجع (اختياري)',
+                suffixIcon: Icon(Icons.calendar_today),
+              ),
+            ),
+            TextFormField(
+              controller: line.userRemark,
+              enabled: !_saving && !_submitting,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'ملاحظة السطر (اختياري)'),
+            ),
+            const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               key: ValueKey('journal-party-type-$i-${line.partyType}'),
               initialValue: line.partyType,
@@ -875,6 +962,10 @@ class _JournalLine {
     String exchangeRate = '1',
     String costCenter = '',
     String project = '',
+    String bankAccount = '',
+    String referenceDueDate = '',
+    this.isAdvance = 'No',
+    String userRemark = '',
     this.partyType = '',
     String party = '',
     this.referenceType = '',
@@ -885,9 +976,14 @@ class _JournalLine {
         exchangeRate = TextEditingController(text: exchangeRate),
         costCenter = TextEditingController(text: costCenter),
         project = TextEditingController(text: project),
+        bankAccount = TextEditingController(text: bankAccount),
+        referenceDueDate = TextEditingController(text: referenceDueDate),
+        userRemark = TextEditingController(text: userRemark),
         party = TextEditingController(text: party),
         referenceName = TextEditingController(text: referenceName);
-  final TextEditingController account, debit, credit, exchangeRate, costCenter, project, party, referenceName;
+  final TextEditingController account, debit, credit, exchangeRate, costCenter, project,
+      bankAccount, referenceDueDate, userRemark, party, referenceName;
+  String isAdvance;
   String partyType;
   String referenceType;
   void dispose() {
@@ -897,6 +993,9 @@ class _JournalLine {
     exchangeRate.dispose();
     costCenter.dispose();
     project.dispose();
+    bankAccount.dispose();
+    referenceDueDate.dispose();
+    userRemark.dispose();
     party.dispose();
     referenceName.dispose();
   }
