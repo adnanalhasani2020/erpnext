@@ -17,7 +17,7 @@ on:
       - feature/flutter-mobile-integration
       - feature/flutter-web-parity-completion
       - feature/flutter-doctype-activity-parity
-      - fix/native-workspace-quick-list-search
+      - feat/accounting-master-data-mobile-completion
     paths:
       - "mobile_app/lib/**"
       - "mobile_app/test/**"
