@@ -71,6 +71,10 @@ void main() {
         'Quality Inspection Template' => {'name': 'QIT-1', 'item_code': 'ITEM-1', 'quality_inspection_template_name': 'Incoming'},
         'Cost Center' => {'name': 'CC-1', 'cost_center_name': 'Operations', 'company': 'Company A'},
         'Project' => {'name': 'PROJ-1', 'project_name': 'Expansion', 'company': 'Company A', 'status': 'Open'},
+        'Department' => {'name': 'Operations - A', 'department_name': 'Operations', 'company': 'Company A', 'is_group': 0},
+        'Designation' => {'name': 'Accountant', 'designation_name': 'Accountant'},
+        'Leave Type' => {'name': 'Annual Leave', 'is_lwp': 0},
+        'Account' => {'name': 'Expense - A', 'account_name': 'Expense', 'company': 'Company A', 'is_group': 0},
         _ => <String, dynamic>{'name': 'unexpected'},
       };
       request.response.write(jsonEncode({'data': [sample]}));
@@ -80,14 +84,14 @@ void main() {
     try {
       for (final doctype in [
         'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
-        'Cost Center', 'Project',
+        'Cost Center', 'Project', 'Department', 'Designation', 'Leave Type', 'Account',
       ]) {
         final rows = await api.fetchMasterDataRows(doctype: doctype, search: 'test');
         expect(rows, hasLength(1), reason: doctype);
       }
       expect(seen, containsAll({
         'Brand', 'Manufacturer', 'BOM', 'Quality Inspection Template',
-        'Cost Center', 'Project',
+        'Cost Center', 'Project', 'Department', 'Designation', 'Leave Type', 'Account',
       }));
     } finally {
       await server.close(force: true);
