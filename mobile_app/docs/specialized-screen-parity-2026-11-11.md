@@ -261,13 +261,12 @@ When both the Report document and report script declare filters, the native load
 
 A source comparison of the ERPNext Selling, Buying, Stock, and Financial Reports workspace/sidebar definitions found a navigation parity gap: the mobile directory preferred the Workspace page's card links and discarded the parallel Desk module-sidebar navigation. On current Frappe payloads, the sidebar is returned separately as `module_sidebars` alongside `workspace_pages`; it is not a field on the Workspace resource document. The mobile API now accepts the map-shaped `workspace_pages.pages` payload, selects the permission-filtered sidebar for the workspace shell/module, and attaches its items to the workspace model. The directory and native Workspace view merge card links with sidebar items in their original order and deduplicate equivalent destinations. Lowercase Desk link types such as `report` are normalized before routing.
 
-Examples confirmed by comparing each Workspace document's card links with its sidebar_items include:
-- Selling: Address And Contacts, Available Stock for Packing Items, Pending SO Items For Purchase Request.
-- Accounting: Budget Variance Report.
-- Financial Reports: the sidebar-only report set includes Balance Sheet, Profit and Loss Statement, Cash Flow, Trial Balance, General Ledger, Accounts Receivable/Payable, Sales/Purchase Registers, and related reports.
-- Invoicing: Accounts Receivable, Accounts Payable, General Ledger, Trial Balance.
-- Payments: Bank Reconciliation Statement, Accounts Receivable, Accounts Payable, General Ledger, Trial Balance.
-- Buying and Stock: the current workspace card links already cover the report links in their sidebar lists.
+A comparison across the seven Selling, Buying, Stock, Accounting, Financial Reports, Invoicing, and Payments workspaces found 119 distinct report links in workspace cards and 79 distinct report links in sidebar navigation. Most sidebar reports are already reachable through another workspace card; exactly three report names were sidebar-only across the compared workspaces and therefore missing from the mobile directory before this fix:
+- Available Stock for Packing Items.
+- Budget Variance Report.
+- Pending SO Items For Purchase Request.
+
+The fix also restores the correct per-workspace grouping for other sidebar links (for example, the Financial Reports, Invoicing, and Payments workspaces) without creating duplicate destinations.
 
 These links now enter the same native WorkspaceReportPage route as the Workspace card links; they do not create duplicate report screens or a new app section. The server remains responsible for filtering the sidebar by user access, and the report runner continues to enforce report permissions.
 
