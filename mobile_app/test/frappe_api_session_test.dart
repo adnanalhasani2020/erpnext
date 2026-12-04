@@ -169,6 +169,73 @@ void main() {
     }
   });
 
+
+  test('API token login verifies the user and sends authorization on API calls', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final authorizationHeaders = <String?>[];
+    final serverTask = () async {
+      await for (final request in server) {
+        authorizationHeaders.add(request.headers.value(HttpHeaders.authorizationHeader));
+        if (request.uri.path == '/api/method/frappe.auth.get_logged_user') {
+          request.response.write(jsonEncode({'message': 'api-user@example.com'}));
+        } else if (request.uri.path == '/api/resource/Company') {
+          request.response.write(jsonEncode({'data': [
+            {'name': 'Demo Company', 'abbr': 'DC', 'default_currency': 'YER'}
+          ]}));
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      }
+    }();
+
+    final api = FrappeApi();
+    api.configure('http://127.0.0.1:${server.port}');
+    try {
+      final user = await api.loginWithApiToken('test-api-key', 'test-api-secret');
+      expect(user, 'api-user@example.com');
+      await api.fetchCompanies();
+      expect(authorizationHeaders, hasLength(2));
+      expect(
+        authorizationHeaders,
+        everyElement('token test-api-key:test-api-secret'),
+      );
+
+      await api.logout();
+      await expectLater(api.fetchCompanies(), throwsA(isA<Exception>()));
+      expect(authorizationHeaders, hasLength(2));
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
+  test('API token login rejects missing credentials without making a request', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var requestCount = 0;
+    final serverTask = () async {
+      await for (final request in server) {
+        requestCount++;
+        await request.response.close();
+      }
+    }();
+
+    final api = FrappeApi();
+    api.configure('http://127.0.0.1:${server.port}');
+    try {
+      await expectLater(
+        api.loginWithApiToken('', 'secret'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(requestCount, 0);
+    } finally {
+      api.dispose();
+      await server.close(force: true);
+      await serverTask;
+    }
+  });
+
   test('guest mode blocks all network and write-style API calls', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     var requestCount = 0;
