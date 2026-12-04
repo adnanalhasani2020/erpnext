@@ -92,6 +92,22 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
         if (initial == null || initial.toString().isEmpty) {
           if (fieldname == 'company' && widget.companies.isNotEmpty) {
             initial = widget.companies.first.name;
+          } else if (fieldname == 'fiscal_year' && type == 'Link') {
+            try {
+              final today = _dateText(DateTime.now());
+              final years = await widget.api.fetchDocTypeRows(
+                doctype: 'Fiscal Year',
+                fields: const ['year_start_date', 'year_end_date'],
+                filters: [
+                  ['year_start_date', '<=', today],
+                  ['year_end_date', '>=', today],
+                ],
+                orderBy: 'year_start_date desc',
+              );
+              if (years.isNotEmpty) initial = years.first['name'];
+            } catch (_) {
+              // Keep the field selectable when the site does not expose fiscal-year reads.
+            }
           } else if (type == 'Date' &&
               const {'to_date', 'report_date', 'posting_date'}.contains(fieldname)) {
             initial = _dateText(DateTime.now());
