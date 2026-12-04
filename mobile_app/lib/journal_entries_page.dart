@@ -864,6 +864,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                line.partyType = '';
                line.party.clear();
                 line.bankAccount.clear();
+                line.referenceType = '';
                 line.referenceName.clear();
                 line.referenceDueDate.clear();
                 final selected = _accountOptions.firstWhere(
@@ -1028,6 +1029,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
                 setState(() {
                   line.partyType = value;
                   line.party.clear();
+                  line.referenceType = '';
                   line.referenceName.clear();
                   line.referenceDueDate.clear();
                 });
