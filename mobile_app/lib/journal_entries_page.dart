@@ -22,13 +22,8 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
   final _postingTo = TextEditingController();
   final _accountSearch = TextEditingController();
   String? _voucherType;
-  static const _voucherTypes = <String>[
-    'Journal Entry', 'Inter Company Journal Entry', 'Bank Entry', 'Cash Entry',
-    'Credit Card Entry', 'Debit Note', 'Credit Note', 'Contra Entry', 'Excise Entry',
-    'Write Off Entry', 'Opening Entry', 'Depreciation Entry', 'Asset Disposal',
-    'Periodic Accounting Entry', 'Exchange Rate Revaluation', 'Exchange Gain Or Loss',
-    'Deferred Revenue', 'Deferred Expense',
-  ];
+  List<String> _voucherTypes = const [];
+  bool _voucherTypesLoading = false;
   List<core.Map<String, dynamic>> _accountOptions = [];
   List<String> _referenceTypes = const [];
   List<core.Map<String, dynamic>> _partyTypeRows = const [];
@@ -52,6 +47,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     _loadAccounts();
     _loadReferenceTypes();
     _loadPartyTypes();
+    _loadVoucherTypes();
     _load();
   }
 
@@ -84,6 +80,33 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
     });
   }
 
+
+  Future<void> _loadVoucherTypes() async {
+    setState(() => _voucherTypesLoading = true);
+    try {
+      final meta = await widget.api.fetchDocTypeMeta('Journal Entry');
+      final fields = (meta['fields'] as List? ?? const []).whereType<core.Map>();
+      final raw = fields
+          .where((field) => field['fieldname'] == 'voucher_type')
+          .map((field) => field['options']?.toString() ?? '')
+          .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+      final options = raw.split('\\n')
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      if (mounted) setState(() {
+        _voucherTypes = options;
+        if (_voucherType != null && !_voucherTypes.contains(_voucherType)) {
+          _voucherType = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _voucherTypes = const []);
+    } finally {
+      if (mounted) setState(() => _voucherTypesLoading = false);
+    }
+  }
 
   Future<void> _loadReferenceTypes() async {
     setState(() => _referenceTypesLoading = true);
@@ -910,7 +933,7 @@ class _JournalEntriesPageState extends State<JournalEntriesPage> {
             value: value, child: Text(value, overflow: TextOverflow.ellipsis),
           )),
         ],
-        onChanged: _loading || _loadingMore || _saving || _submitting ? null : (value) {
+        onChanged: _loading || _loadingMore || _saving || _submitting || _voucherTypesLoading ? null : (value) {
           setState(() { _voucherType = value; _drafts = []; _offset = 0; _hasMore = false; });
           _load();
         },
