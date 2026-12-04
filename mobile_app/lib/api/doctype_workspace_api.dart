@@ -59,7 +59,15 @@ mixin DocTypeWorkspaceApiMixin on _FrappeApiCore {
             document['doctype'] != 'Workspace' || document['name'] != name) {
           return core.Map<String, dynamic>.from(row);
         }
-        return core.Map<String, dynamic>.from(document);
+        final merged = <String, dynamic>{...row, ...document};
+        // Desk sidebar links are supplied beside the Workspace summary, not
+        // stored in the Workspace DocType document. Preserve them when the
+        // detail read succeeds so mobile can show sidebar-only reports.
+        final summarySidebar = row['sidebar_items'];
+        if (summarySidebar is List && summarySidebar.isNotEmpty) {
+          merged['sidebar_items'] = summarySidebar;
+        }
+        return merged;
       } catch (_) {
         return core.Map<String, dynamic>.from(row);
       }
