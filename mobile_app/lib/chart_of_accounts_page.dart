@@ -27,6 +27,11 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
   final Set<String> _loadedChildGroups = <String>{};
   final Set<String> _loadingChildGroups = <String>{};
   int _treeGeneration = 0;
+  int _balanceRequestGeneration = 0;
+  String? _balancesCompany;
+  Map<String, core.Map<String, dynamic>> _accountBalances = {};
+  bool _loadingBalances = false;
+  String? _balanceError;
   int offset = 0;
   String? error;
 
@@ -67,11 +72,74 @@ class _ChartOfAccountsPageState extends State<ChartOfAccountsPage> {
         offset = rows.length;
         hasMore = page.length == 200;
       });
+      if (!more && _balancesCompany != company) {
+        await _loadAccountBalances(company!);
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() { loading = false; loadingMore = false; });
     }
+  }
+
+  Future<void> _loadAccountBalances(String selectedCompany) async {
+    final generation = ++_balanceRequestGeneration;
+    setState(() {
+      _loadingBalances = true;
+      _balanceError = null;
+    });
+    try {
+      final balanceRows = await widget.api.fetchChartOfAccountsBalances(company: selectedCompany);
+      if (!mounted || generation != _balanceRequestGeneration || company != selectedCompany) return;
+      setState(() {
+        _accountBalances = {
+          for (final row in balanceRows)
+            if (row['value']?.toString().isNotEmpty == true)
+              row['value'].toString(): row,
+        };
+        _balancesCompany = selectedCompany;
+      });
+    } catch (e) {
+      if (!mounted || generation != _balanceRequestGeneration || company != selectedCompany) return;
+      setState(() {
+        _accountBalances = {};
+        _balancesCompany = selectedCompany;
+        _balanceError = e.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted && generation == _balanceRequestGeneration) {
+        setState(() => _loadingBalances = false);
+      }
+    }
+  }
+
+  String? _balanceLabel(core.Map<String, dynamic> row) {
+    final name = row['name']?.toString() ?? '';
+    final balance = _accountBalances[name];
+    if (balance == null) return null;
+    double number(dynamic value) => double.tryParse(value?.toString() ?? '') ?? 0;
+    String formatted(double value, String currency) {
+      final direction = value.abs() < 0.0000001 ? 'متوازن' : value > 0 ? 'مدين' : 'دائن';
+      final amount = value.abs().toStringAsFixed(2);
+      return currency.isEmpty ? '$amount $direction' : '$amount $currency $direction';
+    }
+    final companyCurrency = balance['company_currency']?.toString() ?? '';
+    final companyBalance = number(balance['balance']);
+    final isGroup = row['is_group'] == 1 || row['is_group'] == true;
+    final accountCurrency = balance['account_currency']?.toString() ?? '';
+    if (!isGroup && accountCurrency.isNotEmpty &&
+        companyCurrency.isNotEmpty && accountCurrency != companyCurrency) {
+      final accountBalance = number(balance['balance_in_account_currency']);
+      return '${formatted(accountBalance, accountCurrency)} / ${formatted(companyBalance, companyCurrency)}';
+    }
+    return formatted(companyBalance, companyCurrency);
+  }
+
+  void _invalidateAccountBalances() {
+    _balanceRequestGeneration++;
+    _balancesCompany = null;
+    _accountBalances = {};
+    _balanceError = null;
   }
 
   Future<core.Map<String, dynamic>?> _chooseAccountParent({String? current}) async {
