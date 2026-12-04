@@ -34,6 +34,10 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, dynamic> _values = {};
+  final TextEditingController _resultSearchController = TextEditingController();
+  String _resultSearch = '';
+  int? _sortColumnIndex;
+  bool _sortAscending = true;
   List<Map<String, dynamic>> _filters = const [];
   List<dynamic> _columns = const [];
   List<dynamic> _summary = const [];
@@ -54,6 +58,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   @override
   void dispose() {
     _generation++;
+    _resultSearchController.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
@@ -630,6 +635,31 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     }
   }
 
+  List<Map<String, dynamic>> _visibleRows() {
+    final query = _resultSearch.trim().toLowerCase();
+    final rows = _rows.where((row) {
+      if (query.isEmpty) return true;
+      return _columns.asMap().entries.any((entry) {
+        final value = row[_columnKey(entry.value, entry.key)];
+        return value != null && value.toString().toLowerCase().contains(query);
+      });
+    }).toList(growable: false);
+    final sortIndex = _sortColumnIndex;
+    if (sortIndex == null || sortIndex < 0 || sortIndex >= _columns.length) return rows;
+    final key = _columnKey(_columns[sortIndex], sortIndex);
+    return rows.toList()..sort((left, right) {
+      final a = left[key];
+      final b = right[key];
+      final aNumber = num.tryParse(a?.toString() ?? '');
+      final bNumber = num.tryParse(b?.toString() ?? '');
+      final comparison = aNumber != null && bNumber != null
+          ? aNumber.compareTo(bNumber)
+          : (a?.toString() ?? '').toLowerCase().compareTo(
+              (b?.toString() ?? '').toLowerCase());
+      return _sortAscending ? comparison : -comparison;
+    });
+  }
+
   String _columnKey(dynamic column, int index) {
     if (column is Map) {
       return (column['fieldname'] ?? column['label'] ?? 'column_$index').toString();
@@ -646,6 +676,7 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleRows = _visibleRows();
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.reportName),
@@ -739,21 +770,53 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Expanded(child: Text('النتائج: ${_rows.length}', style: Theme.of(context).textTheme.titleMedium)),
+                      Expanded(child: Text('النتائج: ${visibleRows.length} من ${_rows.length}', style: Theme.of(context).textTheme.titleMedium)),
                       IconButton(tooltip: 'نسخ CSV', onPressed: _copyReportCsv, icon: const Icon(Icons.copy_all)),
                       IconButton(tooltip: 'Excel', onPressed: _shareReportXlsx, icon: const Icon(Icons.table_view_outlined)),
                       IconButton(tooltip: 'PDF', onPressed: _shareReportPdf, icon: const Icon(Icons.picture_as_pdf_outlined)),
                     ],
                   ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextField(
+                      controller: _resultSearchController,
+                      onChanged: (value) => setState(() => _resultSearch = value),
+                      decoration: InputDecoration(
+                        labelText: 'بحث داخل نتائج التقرير',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _resultSearch.isEmpty ? null : IconButton(
+                          tooltip: 'مسح البحث',
+                          onPressed: () {
+                            _resultSearchController.clear();
+                            setState(() => _resultSearch = '');
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (visibleRows.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('لا توجد صفوف تطابق البحث الحالي. التصدير يحتفظ بكامل نتائج الخادم.'),
+                    ),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: DataTable(
+                      sortColumnIndex: _sortColumnIndex,
+                      sortAscending: _sortAscending,
                       columns: [
                         for (var index = 0; index < _columns.length; index++)
-                          DataColumn(label: Text(_columnLabel(_columns[index], index))),
+                          DataColumn(
+                            label: Text(_columnLabel(_columns[index], index)),
+                            onSort: (columnIndex, ascending) => setState(() {
+                              _sortColumnIndex = columnIndex;
+                              _sortAscending = ascending;
+                            }),
+                          ),
                       ],
                       rows: [
-                        for (final row in _rows)
+                        for (final row in visibleRows)
                           DataRow(cells: [
                             for (var index = 0; index < _columns.length; index++)
                               DataCell(ConstrainedBox(
@@ -794,13 +857,59 @@ class _ReportChartPanel extends StatelessWidget {
       return _ReportChartSeries(row['name']?.toString() ?? '', values);
     }).where((series) => series.values.isNotEmpty).toList();
     final type = (chart['type'] ?? chart['chart_type'] ?? '').toString().toLowerCase();
-    final supported = const {'bar', 'line', 'pie', 'donut'}.contains(type);
+    final supported = const {'bar', 'line', 'pie', 'donut', 'percentage'}.contains(type);
     if (!supported || labels.isEmpty || datasets.isEmpty) {
       return Card(
         child: ListTile(
           leading: const Icon(Icons.insert_chart_outlined),
           title: Text(chart['title']?.toString() ?? 'مخطط التقرير'),
           subtitle: const Text('نوع المخطط أو بياناته لا يدعمان العرض الأصلي حالياً.'),
+        ),
+      );
+    }
+    if (type == 'percentage' && labels.isNotEmpty && datasets.isNotEmpty) {
+      final sections = <Widget>[];
+      for (final series in datasets) {
+        final values = List<double>.generate(
+          labels.length,
+          (index) => index < series.values.length ? series.values[index] : 0,
+        );
+        final total = values.fold<double>(0, (sum, value) => sum + value.abs());
+        sections.add(Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(series.name.isEmpty ? 'النسب' : series.name,
+              style: Theme.of(context).textTheme.titleSmall),
+        ));
+        for (var index = 0; index < labels.length; index++) {
+          final value = values[index];
+          final share = total == 0 ? 0.0 : value.abs() / total;
+          sections.add(Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(labels[index])),
+                  Text('${(share * 100).toStringAsFixed(1)}% • ${value.toStringAsFixed(2)}'),
+                ]),
+                const SizedBox(height: 4),
+                LinearProgressIndicator(value: share),
+              ],
+            ),
+          ));
+        }
+      }
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(chart['title']?.toString() ?? 'مخطط النسب',
+                  style: Theme.of(context).textTheme.titleMedium),
+              ...sections,
+            ],
+          ),
         ),
       );
     }
