@@ -541,6 +541,28 @@ class _MasterDataEditorState extends State<_MasterDataEditor> {
           Text((editing ? 'تعديل ' : 'إضافة ') + label, style: Theme.of(context).textTheme.titleLarge),
           if (editing) Text(widget.name!),
           if (error != null) Card(child: Padding(padding: const EdgeInsets.all(10), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)))),
+          if (editing)
+            OutlinedButton.icon(
+              onPressed: saving ? null : () async {
+                final changed = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => ErpDocTypeWorkspacePage(
+                      api: widget.api,
+                      definition: ErpDocTypeDefinition(
+                        'الأدلة',
+                        label,
+                        widget.type,
+                        Icons.tune_outlined,
+                      ),
+                      initialDocumentName: widget.name,
+                    ),
+                  ),
+                );
+                if (changed == true && mounted) await load();
+              },
+              icon: const Icon(Icons.tune_outlined),
+              label: const Text('فتح النموذج الكامل وحقول ERPNext الإضافية'),
+            ),
           if (widget.type == 'Item') ...[
             field('item_code', 'رمز الصنف', required: true), field('item_name', 'اسم الصنف', required: true),
             referenceField('item_group', 'مجموعة الأصناف', 'Item Group', required: true, groupsOnly: true), referenceField('stock_uom', 'وحدة القياس', 'UOM', required: true),
