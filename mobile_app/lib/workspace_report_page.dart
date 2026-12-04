@@ -166,8 +166,11 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     return negate ? !truthy : truthy;
   }
 
-  bool _isFilterVisible(Map<String, dynamic> filter) =>
-      _evaluateFilterDependency(filter['depends_on']?.toString());
+  bool _isFilterVisible(Map<String, dynamic> filter) {
+    if (filter['hidden'] == 1 || filter['hidden'] == true) return false;
+    if (filter['fieldtype']?.toString() == 'Break') return false;
+    return _evaluateFilterDependency(filter['depends_on']?.toString());
+  }
 
   bool _isFilterRequired(Map<String, dynamic> filter) {
     final rule = filter['mandatory_depends_on']?.toString() ?? '';
@@ -184,9 +187,12 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
   List<String> _options(Map<String, dynamic> filter) {
     final raw = filter['options'];
     if (raw is List) {
-      return raw.map((value) => value.toString()).where((value) => value.isNotEmpty).toList();
+      return raw.map((value) {
+        if (value is Map) return (value['value'] ?? value['label'] ?? '').toString();
+        return value.toString();
+      }).where((value) => value.isNotEmpty).toList();
     }
-    if (raw is String) {
+    if (raw is String && raw.contains('\n')) {
       return raw.split('\n').map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
     }
     return const [];
@@ -323,6 +329,129 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
     return selected;
   }
 
+
+  Future<List<String>?> _pickLinkValues(
+    String target, {
+    List<String> selectedValues = const [],
+  }) async {
+    if (target.trim().isEmpty) return null;
+    final query = TextEditingController();
+    var selected = <String>{...selectedValues};
+    var rows = <Map<String, dynamic>>[];
+    var displayFields = <String>[];
+    var loading = false;
+    var dialogOpen = true;
+    String? error;
+
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) {
+          Future<void> search() async {
+            refresh(() { loading = true; error = null; });
+            try {
+              final meta = await widget.api.fetchDocTypeMeta(target);
+              final fields = (meta['fields'] as List? ?? const []).whereType<Map>();
+              displayFields = fields.where((field) =>
+                field['fieldname'] is String &&
+                (field['in_list_view'] == 1 || field['reqd'] == 1))
+                .map((field) => field['fieldname'].toString())
+                .where((field) => field != 'name').take(4).toList();
+              rows = await widget.api.fetchDocTypeRows(
+                doctype: target,
+                fields: displayFields,
+                search: query.text.trim(),
+                searchFields: displayFields,
+              );
+            } catch (exception) {
+              error = exception.toString().replaceFirst('Exception: ', '');
+            }
+            if (dialogOpen && mounted) refresh(() => loading = false);
+          }
+
+          if (rows.isEmpty && !loading && error == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (dialogOpen && mounted) search();
+            });
+          }
+          return AlertDialog(
+            title: Text('اختيار من $target'),
+            content: SizedBox(
+              width: 520,
+              height: 440,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: query,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => search(),
+                    decoration: InputDecoration(
+                      labelText: 'ابحث في $target',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: IconButton(
+                        onPressed: loading ? null : search,
+                        icon: const Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                  if (loading) const LinearProgressIndicator(),
+                  if (error != null) Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('المحدد: ' + selected.length.toString()),
+                  ),
+                  Expanded(
+                    child: rows.isEmpty && !loading
+                      ? const Center(child: Text('لا توجد سجلات مطابقة.'))
+                      : ListView.builder(
+                          itemCount: rows.length,
+                          itemBuilder: (_, index) {
+                            final row = rows[index];
+                            final name = row['name']?.toString() ?? '';
+                            if (name.isEmpty) return const SizedBox.shrink();
+                            final subtitle = displayFields
+                              .where((field) => row[field] != null)
+                              .map((field) => row[field].toString()).join(' • ');
+                            return CheckboxListTile(
+                              value: selected.contains(name),
+                              title: Text(name),
+                              subtitle: subtitle.isEmpty ? null : Text(subtitle),
+                              onChanged: (checked) => refresh(() {
+                                if (checked == true) { selected.add(name); }
+                                else { selected.remove(name); }
+                              }),
+                            );
+                          },
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () { dialogOpen = false; Navigator.pop(dialogContext); },
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  dialogOpen = false;
+                  Navigator.pop(dialogContext, selected.toList()..sort());
+                },
+                child: const Text('اعتماد الاختيار'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    dialogOpen = false;
+    query.dispose();
+    return result;
+  }
+
   Widget _buildFilter(Map<String, dynamic> filter) {
     final fieldname = _fieldname(filter);
     if (fieldname.isEmpty) return const SizedBox.shrink();
@@ -340,24 +469,62 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
       );
     }
 
-    if (type == 'MultiSelectList' && _options(filter).isNotEmpty) {
-      final selected = (_values[fieldname] as List? ?? const []).map((value) => value.toString()).toSet();
+    if (type == 'MultiSelectList') {
+      final staticOptions = _options(filter);
+      final selected = (_values[fieldname] as List? ?? const [])
+          .map((value) => value.toString()).toSet();
+      if (staticOptions.isNotEmpty) {
+        return InputDecorator(
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final option in staticOptions)
+                FilterChip(
+                  label: Text(option),
+                  selected: selected.contains(option),
+                  onSelected: readOnlyNow ? null : (checked) => setState(() {
+                    final next = Set<String>.from(selected);
+                    if (checked) { next.add(option); } else { next.remove(option); }
+                    _values[fieldname] = next.toList();
+                  }),
+                ),
+            ],
+          ),
+        );
+      }
+      final rawTarget = filter['options']?.toString() ?? '';
+      final linkTarget = _values.containsKey(rawTarget)
+          ? _values[rawTarget]?.toString() ?? ''
+          : rawTarget;
       return InputDecorator(
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          helperText: linkTarget.isEmpty ? 'حدد نوع السجل أولاً' : null,
+        ),
         child: Wrap(
           spacing: 6,
-          runSpacing: 4,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            for (final option in _options(filter))
-              FilterChip(
-                label: Text(option),
-                selected: selected.contains(option),
-                onSelected: readOnlyNow ? null : (checked) => setState(() {
-                  final next = Set<String>.from(selected);
-                  if (checked) { next.add(option); } else { next.remove(option); }
+            for (final value in selected)
+              InputChip(
+                label: Text(value),
+                onDeleted: readOnlyNow ? null : () => setState(() {
+                  final next = Set<String>.from(selected)..remove(value);
                   _values[fieldname] = next.toList();
                 }),
               ),
+            OutlinedButton.icon(
+              onPressed: readOnlyNow || linkTarget.isEmpty ? null : () async {
+                final values = await _pickLinkValues(linkTarget, selectedValues: selected.toList());
+                if (values != null && mounted) setState(() => _values[fieldname] = values);
+              },
+              icon: const Icon(Icons.search),
+              label: Text(selected.isEmpty ? 'اختيار سجلات' : 'تعديل الاختيار'),
+            ),
           ],
         ),
       );
@@ -693,6 +860,35 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Card(
+                  elevation: 0,
+                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: .42),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          child: const Icon(Icons.assessment_outlined),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(widget.reportName,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 3),
+                              Text('تقرير ERPNext الأصلي • تُنفذ الفلاتر والصلاحيات على الخادم',
+                                style: Theme.of(context).textTheme.bodySmall),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 if (_error != null)
                   Card(
                     child: ListTile(
@@ -702,20 +898,41 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                     ),
                   ),
                 if (_filters.isNotEmpty)
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        for (final filter in _filters.where(_isFilterVisible)) _buildFilter(filter),
-                        const SizedBox(height: 12),
-                        FilledButton.icon(
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.tune),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text('معايير التقرير',
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                                Text(_filters.where(_isFilterVisible).length.toString() + ' فلتر',
+                                  style: Theme.of(context).textTheme.bodySmall),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            for (final filter in _filters.where(_isFilterVisible))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: _buildFilter(filter),
+                              ),
+                            const SizedBox(height: 4),
+                            FilledButton.icon(
                           onPressed: _running ? null : _runReport,
                           icon: _running
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.play_arrow),
                           label: const Text('تشغيل التقرير'),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   )
                 else ...[
@@ -768,6 +985,22 @@ class _WorkspaceReportPageState extends State<WorkspaceReportPage> {
                 ],
                 if (_rows.isNotEmpty) ...[
                   const SizedBox(height: 16),
+                  Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.table_chart_outlined),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('نتائج التقرير',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
+                          Text(visibleRows.length.toString() + ' / ' + _rows.length.toString(),
+                            style: Theme.of(context).textTheme.labelLarge),
+                        ],
+                      ),
+                    ),
+                  ),
                   Row(
                     children: [
                       Expanded(child: Text('النتائج: ${visibleRows.length} من ${_rows.length}', style: Theme.of(context).textTheme.titleMedium)),
