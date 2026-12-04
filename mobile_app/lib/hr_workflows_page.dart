@@ -435,7 +435,27 @@ class _HrWorkflowsPageState extends State<HrWorkflowsPage>
             ],
             onChanged: (value) => refresh(() => status = value ?? 'Present'),
           ),
-          if (status == 'On Leave') TextFormField(controller: leaveType, decoration: const InputDecoration(labelText: 'نوع الإجازة'), validator: _required),
+          if (status == 'On Leave')
+            TextFormField(
+              controller: leaveType,
+              readOnly: true,
+              decoration: const InputDecoration(
+                labelText: 'نوع الإجازة',
+                helperText: 'اختر نوعاً مسجلاً في ERPNext',
+                suffixIcon: Icon(Icons.search),
+              ),
+              onTap: () async {
+                final value = await _chooseHrReference(
+                  doctype: 'Leave Type',
+                  label: 'نوع الإجازة',
+                  current: leaveType.text,
+                );
+                if (value != null && mounted) {
+                  refresh(() => leaveType.text = value);
+                }
+              },
+              validator: _required,
+            ),
           const SizedBox(height: 8),
           const Text('التصحيح متاح للمسودات فقط؛ السجلات المرحّلة تبقى خاضعة لإجراءات ERPNext.'),
         ])),
