@@ -255,3 +255,18 @@ Native report filter dependency callbacks for the common commercial reports are 
 
 
 When both the Report document and report script declare filters, the native loader merges them by fieldname, keeps the script's display order, and lets the Report document's explicit metadata override duplicate fields. This avoids dropping either side of mixed custom/standard report definitions.
+
+
+### Web-only commercial reports discovered and restored to mobile navigation — 2026-12-04
+
+A source comparison of the ERPNext Selling, Buying, Stock, and Financial Reports workspace/sidebar definitions found a navigation parity gap: the mobile directory preferred the Workspace page's card links and discarded the parallel Desk module-sidebar navigation. On current Frappe payloads, the sidebar is returned separately as `module_sidebars` alongside `workspace_pages`; it is not a field on the Workspace resource document. The mobile API now accepts the map-shaped `workspace_pages.pages` payload, selects the permission-filtered sidebar for the workspace shell/module, and attaches its items to the workspace model. The directory and native Workspace view merge card links with sidebar items in their original order and deduplicate equivalent destinations. Lowercase Desk link types such as `report` are normalized before routing.
+
+Examples of reports that were present in the web sidebar but could be absent from the mobile directory before this fix include:
+- Selling: Sales Person-wise Transaction Summary.
+- Buying: Purchase Analytics.
+- Stock: Stock Ledger and Serial No and Batch Traceability.
+- Financial Reports: Accounts Receivable.
+
+These links now enter the same native WorkspaceReportPage route as the Workspace card links; they do not create duplicate report screens or a new app section. The server remains responsible for filtering the sidebar by user access, and the report runner continues to enforce report permissions.
+
+Regression coverage now verifies module-keyed sidebar extraction from the Frappe v16 workspace payload, preservation of legacy sidebar items, and rendering of a sidebar-only Sales Register link in the native Workspace destination.
