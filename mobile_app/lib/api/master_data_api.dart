@@ -217,6 +217,10 @@ mixin MasterDataApiMixin on _FrappeApiCore {
         'Currency' => const ['name', 'currency_name'],
         'Country' => const ['name'],
         'Employee' => const ['name', 'employee_name', 'company'],
+        'Brand' => const ['name'],
+        'Manufacturer' => const ['name', 'manufacturer_name'],
+        'BOM' => const ['name', 'item'],
+        'Quality Inspection Template' => const ['name', 'item_code', 'quality_inspection_template_name'],
         _ => const <String>[],
       };
       final uri = FrappeApi.buildResourcePageUri(
